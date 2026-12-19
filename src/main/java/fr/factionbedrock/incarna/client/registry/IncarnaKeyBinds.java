@@ -22,7 +22,7 @@ public class IncarnaKeyBinds
     );
 
     public static final KeyMapping MENU_KEY = new KeyMapping(
-            "key."+ Incarna.MOD_ID+".ability",
+            "key."+ Incarna.MOD_ID+".menu",
             InputConstants.Type.KEYBOARD,
             InputConstants.KEY_I,
             INCARNA_CATEGORY
@@ -31,6 +31,7 @@ public class IncarnaKeyBinds
     public static void registerKeybindsAndPressedInteractions()
     {
         KeyMappingHelper.registerKeyMapping(ABILITY_KEY);
+        KeyMappingHelper.registerKeyMapping(MENU_KEY);
         registerPressedInteractions();
     }
 
