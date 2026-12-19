@@ -6,30 +6,31 @@ import fr.factionbedrock.incarna.client.gui.InfoScreen;
 import fr.factionbedrock.incarna.packet.IncarnaData;
 import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
-import org.lwjgl.glfw.GLFW;
 
 public class IncarnaKeyBinds
 {
+    public static final KeyMapping.Category INCARNA_CATEGORY = KeyMapping.Category.register(Incarna.id(Incarna.MOD_ID));
+
     public static final KeyMapping ABILITY_KEY = new KeyMapping(
             "key."+ Incarna.MOD_ID+".ability",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_G,
-            "category."+ Incarna.MOD_ID
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_G,
+            INCARNA_CATEGORY
     );
 
     public static final KeyMapping MENU_KEY = new KeyMapping(
             "key."+ Incarna.MOD_ID+".ability",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_I,
-            "category."+ Incarna.MOD_ID
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_I,
+            INCARNA_CATEGORY
     );
 
     public static void registerKeybindsAndPressedInteractions()
     {
-        KeyBindingHelper.registerKeyBinding(ABILITY_KEY);
+        KeyMappingHelper.registerKeyMapping(ABILITY_KEY);
         registerPressedInteractions();
     }
 
@@ -48,7 +49,7 @@ public class IncarnaKeyBinds
             {
                 if (client.player != null)
                 {
-                    client.setScreen(new InfoScreen(client.player));
+                    client.gui.setScreen(new InfoScreen(client.player));
                 }
             }
         });

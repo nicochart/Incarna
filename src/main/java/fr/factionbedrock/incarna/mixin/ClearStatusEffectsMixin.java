@@ -18,7 +18,7 @@ public abstract class ClearStatusEffectsMixin
     {
         LivingEntity livingEntity = (LivingEntity)(Object)this;
 
-        if (!livingEntity.level().isClientSide && livingEntity instanceof Player player)
+        if (!livingEntity.level().isClientSide() && livingEntity instanceof Player player)
         {
             int duration = MilkAbilityCooldownEffectPreserver.getAndRemove(player.getUUID());
             if (duration > 0)

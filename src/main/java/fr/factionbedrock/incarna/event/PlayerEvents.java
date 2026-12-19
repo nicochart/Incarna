@@ -4,7 +4,7 @@ import fr.factionbedrock.incarna.power.IncarnaPower;
 import fr.factionbedrock.incarna.power.ItemUseRestrictionPower;
 import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 
 public class PlayerEvents
@@ -14,7 +14,7 @@ public class PlayerEvents
         UseItemCallback.EVENT.register((player, world, hand) ->
         {
             ItemStack stack = player.getItemInHand(hand);
-            if (player.isCreative() || player.isSpectator()) {return InteractionResultHolder.pass(stack);}
+            if (player.isCreative() || player.isSpectator()) {return InteractionResult.PASS;}
             boolean canUse = true;
             for (IncarnaPower power : PlayerHelper.getAllPowersFrom(player))
             {
@@ -24,8 +24,8 @@ public class PlayerEvents
                 }
             }
 
-            if (!canUse) {return InteractionResultHolder.fail(stack);}
-            return InteractionResultHolder.pass(stack);
+            if (!canUse) {return InteractionResult.FAIL;}
+            return InteractionResult.PASS;
         });
     }
 }

@@ -3,38 +3,44 @@ package fr.factionbedrock.incarna.client.render.blockentity;
 import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.blockentity.ChoiceBlockEntity;
 import fr.factionbedrock.incarna.registry.IncarnaBlocks;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-import static net.minecraft.client.renderer.RenderStateShard.*;
-
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 
-public class ChoiceBlockRenderer<T extends ChoiceBlockEntity> implements BlockEntityRenderer<T>
+public class ChoiceBlockRenderer<T extends ChoiceBlockEntity> implements BlockEntityRenderer<T, ChoiceBlockRenderState>
 {
-    public static final ResourceLocation TEAM_CHOICE_BLOCK_OUTER = Incarna.id("textures/block/team_choice_block.png");
-    public static final ResourceLocation SPECIES_CHOICE_BLOCK_OUTER = Incarna.id("textures/block/species_choice_block.png");
-    public static final ResourceLocation CHOICE_BLOCK_INNER_BACKGROUND = Incarna.id("textures/entity/choice_block_background.png");
-    public static final ResourceLocation CHOICE_BLOCK_INNER = Incarna.id("textures/entity/choice_block.png");
+    public static final Identifier TEAM_CHOICE_BLOCK_OUTER = Incarna.id("textures/block/team_choice_block.png");
+    public static final Identifier SPECIES_CHOICE_BLOCK_OUTER = Incarna.id("textures/block/species_choice_block.png");
+    public static final Identifier CHOICE_BLOCK_INNER_BACKGROUND = Incarna.id("textures/entity/choice_block_background.png");
+    public static final Identifier CHOICE_BLOCK_INNER = Incarna.id("textures/entity/choice_block.png");
 
     public ChoiceBlockRenderer(BlockEntityRendererProvider.Context ctx) {}
 
-    @Override public void render(T blockEntity, float tickDelta, PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int light, int overlay)
+    @Override public ChoiceBlockRenderState createRenderState() {return new ChoiceBlockRenderState();}
+
+    @Override public void extractRenderState(T blockEntity, ChoiceBlockRenderState state, float tickDelta, Vec3 cameraPos, ModelFeatureRenderer.CrumblingOverlay breakProgress)
     {
-        ResourceLocation outerTexture = blockEntity.getBlockState().is(IncarnaBlocks.TEAM_CHOICE_BLOCK) ? TEAM_CHOICE_BLOCK_OUTER : SPECIES_CHOICE_BLOCK_OUTER;
-        Matrix4f matrix4f = matrixStack.last().pose();
-        this.renderInnerSides(matrix4f, vertexConsumerProvider.getBuffer(getInnerLayer()));
-        this.renderOuterSides(matrix4f, vertexConsumerProvider.getBuffer(getOuterLayer(outerTexture)));
+        BlockEntityRenderer.super.extractRenderState(blockEntity, state, tickDelta, cameraPos, breakProgress);
+        state.outerTexture = blockEntity.getBlockState().is(IncarnaBlocks.TEAM_CHOICE_BLOCK) ? TEAM_CHOICE_BLOCK_OUTER : SPECIES_CHOICE_BLOCK_OUTER;
+    }
+
+    @Override public void submit(ChoiceBlockRenderState state, PoseStack matrixStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera)
+    {
+        submitNodeCollector.submitCustomGeometry(matrixStack, getInnerLayer(), (pose, vertexConsumer) -> this.renderInnerSides(pose.pose(), vertexConsumer));
+        submitNodeCollector.submitCustomGeometry(matrixStack, getOuterLayer(state.outerTexture), (pose, vertexConsumer) -> this.renderOuterSides(pose.pose(), vertexConsumer));
     }
 
     private void renderOuterSides(Matrix4f matrix, VertexConsumer vertexConsumer)
@@ -74,22 +80,12 @@ public class ChoiceBlockRenderer<T extends ChoiceBlockEntity> implements BlockEn
     }
 
     //inspired of CUTOUT RenderLayer
-    protected static RenderType getOuterLayer(ResourceLocation textureIdentifier)
+    protected static RenderType getOuterLayer(Identifier textureIdentifier)
     {
         return RenderType.create(
                 "choice_block_outer_layer",
-                DefaultVertexFormat.BLOCK,
-                VertexFormat.Mode.QUADS,
-                786432,
-                true,
-                false,
-                RenderType.CompositeState.builder().setLightmapState(LIGHTMAP).setShaderState(RENDERTYPE_CUTOUT_SHADER).setTextureState(getOuterLayerRenderPhaseTexture(textureIdentifier)).createCompositeState(true)
+                RenderSetup.builder(RenderPipelines.CUTOUT_BLOCK).useLightmap().withTexture("Sampler0", textureIdentifier).affectsCrumbling().setOutline(RenderSetup.OutlineProperty.AFFECTS_OUTLINE).createRenderSetup()
         );
-    }
-
-    public static RenderStateShard.TextureStateShard getOuterLayerRenderPhaseTexture(ResourceLocation textureIdentifier)
-    {
-        return new RenderStateShard.TextureStateShard(textureIdentifier, false, false);
     }
 
     //inspired of RenderLayer.END_GATEWAY
@@ -97,20 +93,10 @@ public class ChoiceBlockRenderer<T extends ChoiceBlockEntity> implements BlockEn
     {
         return RenderType.create(
                 "choice_block_inner_layer",
-                DefaultVertexFormat.POSITION,
-                VertexFormat.Mode.QUADS,
-                1536,
-                false,
-                false,
-                RenderType.CompositeState.builder()
-                        .setShaderState(RenderStateShard.RENDERTYPE_END_GATEWAY_SHADER)
-                        .setTextureState(
-                                RenderStateShard.MultiTextureStateShard.builder()
-                                        .add(CHOICE_BLOCK_INNER_BACKGROUND, false, false)
-                                        .add(CHOICE_BLOCK_INNER, false, false)
-                                        .build()
-                        )
-                        .createCompositeState(false)
+                RenderSetup.builder(RenderPipelines.END_GATEWAY)
+                        .withTexture("Sampler0", CHOICE_BLOCK_INNER_BACKGROUND)
+                        .withTexture("Sampler1", CHOICE_BLOCK_INNER)
+                        .createRenderSetup()
         );
     }
 }

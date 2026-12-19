@@ -12,7 +12,7 @@ import fr.factionbedrock.incarna.packet.IncarnaNetworking;
 import fr.factionbedrock.incarna.registry.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.ModInitializer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,5 +45,5 @@ public class Incarna implements ModInitializer, ClientModInitializer
 		IncarnaClientNetworking.registerClientReceiver();
 	}
 
-	public static ResourceLocation id(String path) {return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);}
+	public static Identifier id(String path) {return Identifier.fromNamespaceAndPath(MOD_ID, path);}
 }

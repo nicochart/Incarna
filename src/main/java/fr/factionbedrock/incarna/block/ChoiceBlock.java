@@ -1,6 +1,5 @@
 package fr.factionbedrock.incarna.block;
 
-import com.mojang.serialization.MapCodec;
 import fr.factionbedrock.incarna.blockentity.ChoiceBlockEntity;
 import fr.factionbedrock.incarna.choice.IncarnaChoice;
 import fr.factionbedrock.incarna.util.PlayerHelper;
@@ -19,6 +18,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -36,8 +36,8 @@ public abstract class ChoiceBlock extends BaseEntityBlock
         this.registerDefaultState(this.stateDefinition.any().setValue(IS_LOCKED, false));
     }
 
-    @Override protected abstract MapCodec<? extends ChoiceBlock> codec();
     @Override public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {return new ChoiceBlockEntity(pos, state);}
+    @Override protected RenderShape getRenderShape(BlockState state) {return RenderShape.INVISIBLE;}
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {builder.add(IS_LOCKED);}
 
@@ -65,8 +65,8 @@ public abstract class ChoiceBlock extends BaseEntityBlock
         if (player.isCreative() && player.isShiftKeyDown())
         {
             world.setBlockAndUpdate(pos, state.setValue(IS_LOCKED, !locked));
-            player.displayClientMessage(Component.literal("Block is now "+(locked? "un" : "")+"locked with "+this.getChoiceTypeString()+" : "+this.getIndexesToChoiceList().get(currentIndex).name()), true);
-            world.playSound(player, pos, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), SoundSource.BLOCKS, 1.0F, 0.9F + (0.2F * world.random.nextFloat()));
+            player.sendOverlayMessage(Component.literal("Block is now "+(locked? "un" : "")+"locked with "+this.getChoiceTypeString()+" : "+this.getIndexesToChoiceList().get(currentIndex).name()));
+            world.playSound(player, pos, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), SoundSource.BLOCKS, 1.0F, 0.9F + (0.2F * world.getRandom().nextFloat()));
         }
         else
         {
@@ -74,12 +74,12 @@ public abstract class ChoiceBlock extends BaseEntityBlock
             {
                 int newIndex = this.getNextIndex(currentIndex);
                 world.setBlockAndUpdate(pos, state.setValue(this.getChoiceIndexProperty(), newIndex));
-                player.displayClientMessage(Component.literal("Block "+this.getChoiceTypeString()+" : "+this.getIndexesToChoiceList().get(newIndex).name()), true);
-                world.playSound(player, pos, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, 1.0F, 0.9F + (0.2F * world.random.nextFloat()));
+                player.sendOverlayMessage(Component.literal("Block "+this.getChoiceTypeString()+" : "+this.getIndexesToChoiceList().get(newIndex).name()));
+                world.playSound(player, pos, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, 1.0F, 0.9F + (0.2F * world.getRandom().nextFloat()));
             }
             else
             {
-                player.displayClientMessage(Component.literal("Block "+this.getChoiceTypeString()+" : "+this.getIndexesToChoiceList().get(currentIndex).name()), true);
+                player.sendOverlayMessage(Component.literal("Block "+this.getChoiceTypeString()+" : "+this.getIndexesToChoiceList().get(currentIndex).name()));
             }
         }
         return super.useWithoutItem(state, world, pos, player, hit);
@@ -90,7 +90,7 @@ public abstract class ChoiceBlock extends BaseEntityBlock
         PlayerHelper.updatePlayerChoice(player, this.getTrackedData(), previousChoice, newChoice);
         boolean resetToDefault = newChoice == this.getDefaultChoice();
         SoundEvent soundEvent = resetToDefault ? SoundEvents.NOTE_BLOCK_FLUTE.value() : SoundEvents.NOTE_BLOCK_HARP.value();
-        world.playSound(player, pos, soundEvent, SoundSource.BLOCKS, 1.0F, 0.9F + (0.2F * world.random.nextFloat()));
+        world.playSound(player, pos, soundEvent, SoundSource.BLOCKS, 1.0F, 0.9F + (0.2F * world.getRandom().nextFloat()));
     }
 
     protected int getChoiceIndex(BlockState state) {return state.getValue(this.getChoiceIndexProperty());}

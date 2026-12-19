@@ -1,6 +1,5 @@
 package fr.factionbedrock.incarna.block;
 
-import com.mojang.serialization.MapCodec;
 import fr.factionbedrock.incarna.choice.IncarnaChoice;
 import fr.factionbedrock.incarna.choice.IncarnaSpecie;
 import fr.factionbedrock.incarna.registry.IncarnaSpecies;
@@ -16,7 +15,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
 public class SpeciesChoiceBlock extends ChoiceBlock
 {
-    public static final MapCodec<SpeciesChoiceBlock> CODEC = simpleCodec(SpeciesChoiceBlock::new);
     public static final IntegerProperty SPECIES_INDEX = IntegerProperty.create("species_index", 0, IncarnaSpecies.MAX_INDEX);
 
     public SpeciesChoiceBlock(Properties settings)
@@ -24,8 +22,6 @@ public class SpeciesChoiceBlock extends ChoiceBlock
         super(settings);
         this.registerDefaultState(this.defaultBlockState().setValue(SPECIES_INDEX, 0));
     }
-
-    @Override protected MapCodec<? extends ChoiceBlock> codec() {return CODEC;}
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {super.createBlockStateDefinition(builder); builder.add(SPECIES_INDEX);}
 

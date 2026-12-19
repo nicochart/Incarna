@@ -7,6 +7,7 @@ import fr.factionbedrock.incarna.power.IncarnaPower;
 import fr.factionbedrock.incarna.registry.ExperienceDeltaReasons;
 import fr.factionbedrock.incarna.registry.IncarnaTags;
 import fr.factionbedrock.incarna.util.PlayerHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,8 +21,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntity.class)
 public class LivingEntityDamageMixin
 {
-    @ModifyArg(method = "hurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;actuallyHurt(Lnet/minecraft/world/damagesource/DamageSource;F)V"), index = 1)
-    private float modifyEntityDamage(DamageSource source, float amount)
+    @ModifyArg(method = "hurtServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V"), index = 2)
+    private float modifyEntityDamage(ServerLevel world, DamageSource source, float amount)
     {
         LivingEntity entity = (LivingEntity)(Object)this;
 
@@ -40,8 +41,8 @@ public class LivingEntityDamageMixin
         return amount;
     }
 
-    @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
-    private void onDamage(DamageSource damageSource, float amount, CallbackInfoReturnable<Boolean> cir)
+    @Inject(method = "hurtServer", at = @At("HEAD"), cancellable = true)
+    private void onDamage(ServerLevel world, DamageSource damageSource, float amount, CallbackInfoReturnable<Boolean> cir)
     {
         LivingEntity damagedEntity = (LivingEntity)(Object)this;
         Entity attackerEntity = damageSource.getEntity();

@@ -33,7 +33,7 @@ public class HealOrDamageOverTimePower extends IncarnaTickablePower
             else if (amount < 0 && player.getHealth() > 0.0F)
             {
                 amount *= -1;
-                player.hurt(player.level().damageSources().generic(), amount);
+                player.hurtServer(player.level(), player.level().damageSources().generic(), amount);
             }
         }
     }

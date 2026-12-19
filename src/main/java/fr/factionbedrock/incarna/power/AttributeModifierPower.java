@@ -4,7 +4,7 @@ import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.util.ModifierInfo;
 import java.util.function.Function;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -13,19 +13,19 @@ import net.minecraft.world.entity.player.Player;
 
 public class AttributeModifierPower extends IncarnaPower
 {
-    public static final ResourceLocation SPEED_MODIFIER = Incarna.id("speed_modifier");
-    public static final ResourceLocation JUMP_STRENGTH_MODIFIER = Incarna.id("jump_strength_modifier");
-    public static final ResourceLocation ARMOR_MODIFIER = Incarna.id("armor_modifier");
-    public static final ResourceLocation SCALE_MODIFIER = Incarna.id("scale_modifier");
+    public static final Identifier SPEED_MODIFIER = Incarna.id("speed_modifier");
+    public static final Identifier JUMP_STRENGTH_MODIFIER = Incarna.id("jump_strength_modifier");
+    public static final Identifier ARMOR_MODIFIER = Incarna.id("armor_modifier");
+    public static final Identifier SCALE_MODIFIER = Incarna.id("scale_modifier");
 
     private final Holder<Attribute> attribute;
-    private final ResourceLocation modifierId;
+    private final Identifier modifierId;
     private final double baseValue;
     private final Function<ModifierInfo, Double> modifierValue;
     private final AttributeModifier.Operation modifierOperation;
 
 
-    public AttributeModifierPower(Holder<Attribute> attribute, ResourceLocation modifierId, double baseValue, Function<ModifierInfo, Double> modifierValue, AttributeModifier.Operation modifierOperation)
+    public AttributeModifierPower(Holder<Attribute> attribute, Identifier modifierId, double baseValue, Function<ModifierInfo, Double> modifierValue, AttributeModifier.Operation modifierOperation)
     {
         super();
         this.attribute = attribute;
@@ -68,5 +68,5 @@ public class AttributeModifierPower extends IncarnaPower
         );
     }
 
-    public ResourceLocation getId() {return modifierId;}
+    public Identifier getId() {return modifierId;}
 }

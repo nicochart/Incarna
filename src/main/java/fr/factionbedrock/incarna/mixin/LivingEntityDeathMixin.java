@@ -24,11 +24,11 @@ public class LivingEntityDeathMixin
         if (deadEntity instanceof Player) {return;}
         if (!(damageSource.getEntity() instanceof Player playerAttacker)) {return;}
 
-        if (deadEntity.getType().is(IncarnaTags.EntityTypes.BOSS))
+        if (deadEntity.is(IncarnaTags.EntityTypes.BOSS))
         {
             PlayerHelper.deltaPlayerIncarnaExperience(playerAttacker, ExperienceDeltaReasons.BOSS_KILL);
         }
-        else if (deadEntity.getType().is(IncarnaTags.EntityTypes.HOSTILE))
+        else if (deadEntity.is(IncarnaTags.EntityTypes.HOSTILE))
         {
             PlayerHelper.deltaPlayerIncarnaExperience(playerAttacker, ExperienceDeltaReasons.HOSTILE_ENTITY_KILL);
         }

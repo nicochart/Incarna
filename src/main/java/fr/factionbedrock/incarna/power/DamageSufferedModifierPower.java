@@ -7,6 +7,7 @@ import java.util.function.Function;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.player.Player;
 
 public class DamageSufferedModifierPower extends IncarnaPower
@@ -40,6 +41,7 @@ public class DamageSufferedModifierPower extends IncarnaPower
 
     public boolean matches(DamageSource source)
     {
+        if (this.damageType == DamageTypes.FALL && source.is(DamageTypes.ENDER_PEARL)) {return true;} //ender pearls used to deal fall damage
         return this.damageType == null || source.is(this.damageType);
     }
 

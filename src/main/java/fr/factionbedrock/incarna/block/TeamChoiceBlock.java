@@ -1,6 +1,5 @@
 package fr.factionbedrock.incarna.block;
 
-import com.mojang.serialization.MapCodec;
 import fr.factionbedrock.incarna.choice.IncarnaChoice;
 import fr.factionbedrock.incarna.choice.IncarnaTeam;
 import fr.factionbedrock.incarna.registry.IncarnaTeams;
@@ -18,7 +17,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
 public class TeamChoiceBlock extends ChoiceBlock
 {
-    public static final MapCodec<TeamChoiceBlock> CODEC = simpleCodec(TeamChoiceBlock::new);
     public static final IntegerProperty TEAM_INDEX = IntegerProperty.create("team_index", 0, IncarnaTeams.MAX_INDEX);
 
     public TeamChoiceBlock(Properties settings)
@@ -26,8 +24,6 @@ public class TeamChoiceBlock extends ChoiceBlock
         super(settings);
         this.registerDefaultState(this.defaultBlockState().setValue(TEAM_INDEX, 0));
     }
-
-    @Override protected MapCodec<? extends ChoiceBlock> codec() {return CODEC;}
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {super.createBlockStateDefinition(builder); builder.add(TEAM_INDEX);}
 

@@ -19,13 +19,13 @@ public class PlayerTickMixin
     {
         ServerPlayer player = (ServerPlayer) (Object) this;
 
-        if (player.serverLevel().getGameTime() % 20 == 0) {PlayerHelper.deltaPlayerIncarnaExperience(player, ExperienceDeltaReasons.TIME);}
+        if (player.level().getGameTime() % 20 == 0) {PlayerHelper.deltaPlayerIncarnaExperience(player, ExperienceDeltaReasons.TIME);}
 
         for (IncarnaPower power : PlayerHelper.getAllPowersFrom(player))
         {
             if (power instanceof IncarnaTickablePower tickablePower)
             {
-                tickablePower.tryTick(player, player.serverLevel().getGameTime(), PlayerHelper.getPlayerIncarnaLevel(player));
+                tickablePower.tryTick(player, player.level().getGameTime(), PlayerHelper.getPlayerIncarnaLevel(player));
             }
 
             if (power instanceof AttributeModifierPower modifierPower)

@@ -9,10 +9,10 @@ public class IncarnaNetworking
 
     public static void registerData()
     {
-        PayloadTypeRegistry.playC2S().register(IncarnaData.ID, IncarnaData.CODEC);
-        PayloadTypeRegistry.playS2C().register(IncarnaData.ID, IncarnaData.CODEC);
-        PayloadTypeRegistry.playC2S().register(IncarnaS2CSynchData.ID, IncarnaS2CSynchData.CODEC);
-        PayloadTypeRegistry.playS2C().register(IncarnaS2CSynchData.ID, IncarnaS2CSynchData.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(IncarnaData.ID, IncarnaData.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(IncarnaData.ID, IncarnaData.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(IncarnaS2CSynchData.ID, IncarnaS2CSynchData.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(IncarnaS2CSynchData.ID, IncarnaS2CSynchData.CODEC);
     }
 
     public static void registerServerReceiver()

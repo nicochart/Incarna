@@ -5,7 +5,9 @@ import fr.factionbedrock.incarna.choice.IncarnaSpecie;
 import fr.factionbedrock.incarna.registry.IncarnaSpecies;
 import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.ClientAsset;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -37,11 +39,11 @@ public class OverridePlayerSkinMixin
 
     private static PlayerSkin createSkinTextures(String texture)
     {
-        return createSkinTextures(texture, PlayerSkin.Model.WIDE);
+        return createSkinTextures(texture, PlayerModelType.WIDE);
     }
 
-    private static PlayerSkin createSkinTextures(String texture, PlayerSkin.Model model)
+    private static PlayerSkin createSkinTextures(String texture, PlayerModelType model)
     {
-        return new PlayerSkin(Incarna.id(texture), null, null, null, model, true);
+        return new PlayerSkin(new ClientAsset.ResourceTexture(Incarna.id(texture), Incarna.id(texture)), null, null, model, true);
     }
 }
