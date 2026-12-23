@@ -1,70 +1,131 @@
 package fr.factionbedrock.incarna.util;
 
+import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.choice.IncarnaChoice;
 import fr.factionbedrock.incarna.choice.IncarnaSpecie;
 import fr.factionbedrock.incarna.choice.IncarnaTeam;
 import fr.factionbedrock.incarna.config.ServerLoadedConfig;
 import fr.factionbedrock.incarna.power.AbilityPower;
 import fr.factionbedrock.incarna.power.IncarnaPower;
-import fr.factionbedrock.incarna.registry.IncarnaMobEffects;
-import fr.factionbedrock.incarna.registry.IncarnaSpecies;
-import fr.factionbedrock.incarna.registry.IncarnaTeams;
-import fr.factionbedrock.incarna.registry.IncarnaTrackedData;
-import java.util.ArrayList;
-import java.util.List;
+import fr.factionbedrock.incarna.packet.IncarnaData;
+import fr.factionbedrock.incarna.packet.MutationChoiceC2SData;
+import fr.factionbedrock.incarna.registry.*;
+import fr.factionbedrock.incarna.tree.*;
+import java.util.*;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Util;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 
 public class PlayerHelper
 {
-    public static int getPlayerIncarnaExperience(Player player) {return player.getEntityData().get(IncarnaTrackedData.INCARNA_EXPERIENCE);}
+    private static final int INACTIVITY_DELAY = 60000; //in milliseconds
+
+    public static PlayerProgress getPlayerProgress(Player player) {return player.getAttachedOrElse(IncarnaAttachments.PLAYER_PROGRESS, PlayerProgress.NEW);}
+    public static int getPlayerIncarnaLevel(Player player) {return getPlayerProgress(player).getLevel();}
     public static IncarnaTeam getPlayerTeam(Player player) {return IncarnaTeams.TEAM_NAMES.get(player.getEntityData().get(IncarnaTrackedData.TEAM));}
     public static IncarnaSpecie getPlayerSpecies(Player player) {return IncarnaSpecies.SPECIES_NAMES.get(player.getEntityData().get(IncarnaTrackedData.SPECIES));}
 
-    public static int getPlayerIncarnaLevel(Player player)
+    //the server has the tree of the world, the client only has a copy
+    public static MutationTree getMutationTree(Player player)
     {
-        return getPlayerIncarnaLevelFromExperience(getPlayerIncarnaExperience(player));
+        return player instanceof ServerPlayer serverPlayer ? MutationTreeSavedData.get(serverPlayer.level().getServer()).getTree() : ServerLoadedTree.TREE;
     }
 
-    public static int getPlayerIncarnaLevelFromExperience(int xp)
+    //the starting point is the team of a player, who has no ally after losing it. Without any starting point in the tree, the choice blocks are used
+    public static boolean arePlayersInSameTeam(Player player1, Player player2)
     {
-        if (xp < ExperienceHelper.LEVEL_1) {return 1;}
-        else if (xp < ExperienceHelper.LEVEL_2) {return 2;}
-        else if (xp < ExperienceHelper.LEVEL_3) {return 3;}
-        else if (xp < ExperienceHelper.LEVEL_4) {return 4;}
-        else if (xp < ExperienceHelper.LEVEL_5) {return 5;}
-        else if (xp < ExperienceHelper.LEVEL_6) {return 6;}
-        else if (xp < ExperienceHelper.LEVEL_7) {return 7;}
-        else if (xp < ExperienceHelper.LEVEL_8) {return 8;}
-        else if (xp < ExperienceHelper.LEVEL_9) {return 9;}
-        else {return 10;}
+        if (getMutationTree(player1).getStarts().isEmpty()) {return getPlayerTeam(player1) == getPlayerTeam(player2);}
+        int start = getPlayerProgress(player1).start();
+        return start != 0 && start == getPlayerProgress(player2).start();
     }
 
-    public static ExperienceLevelProgressionInfo getPlayerIncarnaLevelProgressionInfo(Player player)
+    //levels are useless as long as the tree has no starting point
+    public static boolean canGainIncarnaExperience(Player player) {return !player.isSpectator() && !getMutationTree(player).getStarts().isEmpty();}
+
+    //called every second
+    public static void updatePlayerExperience(ServerPlayer player)
     {
-        int xp = getPlayerIncarnaExperience(player);
-        if (xp < ExperienceHelper.LEVEL_1) {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_0, ExperienceHelper.LEVEL_1, xp);}
-        else if (xp < ExperienceHelper.LEVEL_2) {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_1, ExperienceHelper.LEVEL_2, xp);}
-        else if (xp < ExperienceHelper.LEVEL_3) {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_2, ExperienceHelper.LEVEL_3, xp);}
-        else if (xp < ExperienceHelper.LEVEL_4) {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_3, ExperienceHelper.LEVEL_4, xp);}
-        else if (xp < ExperienceHelper.LEVEL_5) {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_4, ExperienceHelper.LEVEL_5, xp);}
-        else if (xp < ExperienceHelper.LEVEL_6) {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_5, ExperienceHelper.LEVEL_6, xp);}
-        else if (xp < ExperienceHelper.LEVEL_7) {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_6, ExperienceHelper.LEVEL_7, xp);}
-        else if (xp < ExperienceHelper.LEVEL_8) {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_7, ExperienceHelper.LEVEL_8, xp);}
-        else if (xp < ExperienceHelper.LEVEL_9) {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_8, ExperienceHelper.LEVEL_9, xp);}
-        else {return new ExperienceLevelProgressionInfo(ExperienceHelper.LEVEL_9, ExperienceHelper.LEVEL_10, xp);}
+        if (!canGainIncarnaExperience(player)) {return;}
+
+        boolean isActive = Util.getMillis() - player.getLastActionTime() < INACTIVITY_DELAY;
+        if (isActive) {deltaPlayerIncarnaExperience(player, ExperienceDeltaReasons.TIME);}
+
+        List<Identifier> visitedBiomes = player.getAttachedOrElse(IncarnaAttachments.VISITED_BIOMES, List.of());
+        player.level().getBiome(player.blockPosition()).unwrapKey().map(ResourceKey::identifier).filter(biome -> !visitedBiomes.contains(biome)).ifPresent(biome ->
+        {
+            List<Identifier> newVisitedBiomes = new ArrayList<>(visitedBiomes);
+            newVisitedBiomes.add(biome);
+            player.setAttached(IncarnaAttachments.VISITED_BIOMES, List.copyOf(newVisitedBiomes));
+            deltaPlayerIncarnaExperience(player, ExperienceDeltaReasons.NEW_BIOME);
+        });
     }
 
-    public static boolean arePlayersInSameTeam(Player player1, Player player2) {return getPlayerTeam(player1) == getPlayerTeam(player2);}
+    public static void deltaPlayerIncarnaExperience(Player player, ExperienceDeltaReason reason) {deltaPlayerIncarnaExperience(player, reason, 1);}
 
-    public static void deltaPlayerIncarnaExperience(Player player, ExperienceDeltaReason reason)
+    public static void deltaPlayerIncarnaExperience(Player player, ExperienceDeltaReason reason, int times)
     {
-        int previousExperience = getPlayerIncarnaExperience(player);
-        float multiplier = reason.delta() > 0 ? ServerLoadedConfig.XP_GAIN_MULTIPLIER : ServerLoadedConfig.XP_LOSS_MULTIPLIER;
-        player.getEntityData().set(IncarnaTrackedData.INCARNA_EXPERIENCE, Math.clamp((int) (previousExperience + multiplier * reason.delta()), ExperienceHelper.MIN_INCARNA_EXPERIENCE, ExperienceHelper.MAX_INCARNA_EXPERIENCE));
+        if (!(player instanceof ServerPlayer serverPlayer) || !canGainIncarnaExperience(player)) {return;}
+
+        PlayerProgress progress = getPlayerProgress(player);
+        PlayerProgress newProgress = progress.withExperience(applyConfigMultiplier(reason.time()) * times, applyConfigMultiplier(reason.actions()) * times, getMutationTree(player).levels());
+        player.setAttached(IncarnaAttachments.PLAYER_PROGRESS, newProgress);
+        if (newProgress.getLevel() > progress.getLevel()) {onPlayerLevelUp(serverPlayer);}
+    }
+
+    private static float applyConfigMultiplier(int delta) {return delta * (delta > 0 ? ServerLoadedConfig.XP_GAIN_MULTIPLIER : ServerLoadedConfig.XP_LOSS_MULTIPLIER);}
+
+    public static void onPlayerLevelUp(ServerPlayer player)
+    {
+        Component treeKey = Component.keybind("key." + Incarna.MOD_ID + ".tree").withStyle(ChatFormatting.YELLOW);
+        player.sendSystemMessage(Component.translatable("message." + Incarna.MOD_ID + ".level_up", getPlayerIncarnaLevel(player), treeKey).withStyle(ChatFormatting.GREEN));
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.5F, 1.0F);
+    }
+
+    //the server works everything out again : nothing happens if it doesn't find what the player has been told
+    public static void onPlayerChooseMutation(ServerPlayer player, MutationChoiceC2SData choice)
+    {
+        PlayerProgress progress = getPlayerProgress(player);
+        PlayerProgress newProgress = new PlayerChoices(getMutationTree(player), progress).take(choice.id(), choice.pathId());
+        boolean isExpected = progress.getRank(choice.id()) + 1 == choice.rank() && newProgress != null && progress.getLevel() - newProgress.getLevel() == choice.lostLevels();
+        if (isExpected) {player.setAttached(IncarnaAttachments.PLAYER_PROGRESS, newProgress);}
+    }
+
+    //the tree may have changed since the last time
+    public static void adaptPlayerProgress(ServerPlayer player)
+    {
+        PlayerProgress progress = getPlayerProgress(player), newProgress = progress.adaptedTo(getMutationTree(player));
+        if (newProgress.equals(progress)) {return;}
+
+        player.setAttached(IncarnaAttachments.PLAYER_PROGRESS, newProgress);
+        int givenBackPoints = newProgress.points() - progress.points();
+        if (givenBackPoints > 0)
+        {
+            Component treeKey = Component.keybind("key." + Incarna.MOD_ID + ".tree").withStyle(ChatFormatting.YELLOW);
+            player.sendSystemMessage(Component.translatable("message." + Incarna.MOD_ID + ".tree_changed", givenBackPoints, treeKey).withStyle(ChatFormatting.GREEN));
+        }
+    }
+
+    //the client opens the tree, unless the player has already chosen
+    public static void proposeStartingPoint(ServerPlayer player)
+    {
+        if (getPlayerProgress(player).carriesNothing() && !getMutationTree(player).getStarts().isEmpty()) {ServerPlayNetworking.send(player, new IncarnaData("choose_start"));}
+    }
+
+    //only with cheats
+    public static void givePlayerLevel(ServerPlayer player)
+    {
+        PlayerProgress progress = getPlayerProgress(player);
+        if (progress.getLevel() < getMutationTree(player).levels().maxLevel()) {player.setAttached(IncarnaAttachments.PLAYER_PROGRESS, progress.withPoint());}
     }
 
     public static void updatePlayerChoice(Player player, EntityDataAccessor<String> choiceTrackedData, IncarnaChoice previousChoice, IncarnaChoice newChoice)
@@ -80,38 +141,65 @@ public class PlayerHelper
         {
             IncarnaHelper.runFunction(serverPlayer, folder + newChoice.name());
             removeModifiersOnPlayerChangeTeamOrSpecies(serverPlayer, previousChoice);
+            resetPlayerProgress(serverPlayer);
         }
-        resetPlayerIncarnaExperience(player);
     }
 
     //true if cheats are enabled for this player
     public static boolean canEditMutationTree(Player player) {return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);}
 
-    public static boolean canUseAbility(Player player) {return !player.hasEffect(IncarnaMobEffects.ABILITY_COOLDOWN) && getPlayerSpecies(player).hasAbility();}
+    public static boolean canUseAbility(Player player) {return !player.hasEffect(IncarnaMobEffects.ABILITY_COOLDOWN) && hasAbility(player);}
+    public static boolean hasAbility(Player player) {return getPlayerSpecies(player).hasAbility() || getAllPowersFrom(player).keySet().stream().anyMatch(power -> power instanceof AbilityPower);}
 
     public static void onPlayerUseAbility(ServerPlayer player)
     {
-        for (IncarnaPower power : PlayerHelper.getAllPowersFrom(player))
+        PlayerHelper.getAllPowersFrom(player).forEach((power, level) ->
         {
             if (power instanceof AbilityPower abilityPower)
             {
-                abilityPower.tryTick(player, PlayerHelper.getPlayerIncarnaLevel(player));
+                abilityPower.tryTick(player, level);
             }
-        }
+        });
         IncarnaSpecie playerSpecie = PlayerHelper.getPlayerSpecies(player);
         IncarnaHelper.runFunction(player, "ability/" + playerSpecie.name());
         player.addEffect(new MobEffectInstance(IncarnaMobEffects.ABILITY_COOLDOWN, 600));
     }
 
-    public static List<IncarnaPower> getAllPowersFrom(Player player)
+    //power -> level. The level is the rank of the mutation, and always 1 for the team and the species
+    public static Map<IncarnaPower, Integer> getAllPowersFrom(Player player)
     {
         IncarnaTeam playerTeam = getPlayerTeam(player);
         IncarnaSpecie playerSpecies = getPlayerSpecies(player);
 
-        List<IncarnaPower> powerList = new ArrayList<>();
-        powerList.addAll(playerTeam.powers());
-        powerList.addAll(playerSpecies.powers());
-        return powerList;
+        Map<IncarnaPower, Integer> powers = new LinkedHashMap<>();
+        playerTeam.powers().forEach(power -> powers.put(power, 1));
+        playerSpecies.powers().forEach(power -> powers.put(power, 1));
+
+        PlayerProgress progress = getPlayerProgress(player);
+        if (progress.mutations().isEmpty()) {return powers;}
+        for (TreeNode group : getMutationTree(player).nodes())
+        {
+            for (Mutation mutation : group.mutations())
+            {
+                int rank = progress.getRank(mutation.id());
+                if (rank == 0) {continue;}
+                mutation.powers().stream().map(IncarnaPowers.POWER_NAMES::get).filter(Objects::nonNull).forEach(power -> powers.merge(power, rank, Math::max));
+            }
+        }
+        return powers;
+    }
+
+    //a mutation can be lost, or changed by the creator of the tree while the player is away
+    public static void removeLostPowers(ServerPlayer player, Map<IncarnaPower, Integer> powers)
+    {
+        Map<String, Integer> previousPowers = player.getAttachedOrElse(IncarnaAttachments.ACTIVE_POWERS, Map.of()), activePowers = new HashMap<>();
+        IncarnaPowers.POWER_NAMES.forEach((name, power) ->
+        {
+            int level = powers.getOrDefault(power, 0);
+            if (level > 0) {activePowers.put(name, level);}
+            if (level < previousPowers.getOrDefault(name, 0)) {power.onRemovedFromPlayer(player);}
+        });
+        if (!activePowers.equals(previousPowers)) {player.setAttached(IncarnaAttachments.ACTIVE_POWERS, Map.copyOf(activePowers));}
     }
 
     public static void removeModifiersOnPlayerChangeTeamOrSpecies(ServerPlayer player, IncarnaChoice previousChoice)
@@ -122,9 +210,10 @@ public class PlayerHelper
         }
     }
 
-    public static void resetPlayerIncarnaExperience(Player player)
+    public static void resetPlayerProgress(ServerPlayer player)
     {
-        player.getEntityData().set(IncarnaTrackedData.INCARNA_EXPERIENCE, 0);
+        player.setAttached(IncarnaAttachments.PLAYER_PROGRESS, PlayerProgress.NEW);
+        player.removeAttached(IncarnaAttachments.VISITED_BIOMES);
     }
 
     public static void resetPlayerChoices(Player player)

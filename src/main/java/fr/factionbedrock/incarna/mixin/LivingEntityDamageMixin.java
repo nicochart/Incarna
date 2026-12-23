@@ -18,6 +18,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.Map;
+
 @Mixin(LivingEntity.class)
 public class LivingEntityDamageMixin
 {
@@ -29,11 +31,11 @@ public class LivingEntityDamageMixin
         if (entity instanceof Player player)
         {
             float modifiedAmount = amount;
-            for (IncarnaPower power : PlayerHelper.getAllPowersFrom(player))
+            for (Map.Entry<IncarnaPower, Integer> power : PlayerHelper.getAllPowersFrom(player).entrySet())
             {
-                if (power instanceof DamageSufferedModifierPower damageModifierPower)
+                if (power.getKey() instanceof DamageSufferedModifierPower damageModifierPower)
                 {
-                    modifiedAmount = damageModifierPower.updateDamageModifier(source, modifiedAmount, 1);
+                    modifiedAmount = damageModifierPower.updateDamageModifier(source, modifiedAmount, power.getValue());
                 }
             }
             return modifiedAmount;
@@ -50,13 +52,13 @@ public class LivingEntityDamageMixin
         if (damagedEntity instanceof Player damagedPlayer)
         {
             //experience delta
-            if (attackerEntity instanceof Player attackerPlayer && PlayerHelper.arePlayersInSameTeam(damagedPlayer, attackerPlayer))
+            if (attackerEntity instanceof Player attackerPlayer && attackerPlayer != damagedPlayer && PlayerHelper.arePlayersInSameTeam(damagedPlayer, attackerPlayer))
             {
                 PlayerHelper.deltaPlayerIncarnaExperience(attackerPlayer, ExperienceDeltaReasons.FRIENDLY_FIRE);
             }
 
             //power actions
-            for (IncarnaPower power : PlayerHelper.getAllPowersFrom(damagedPlayer))
+            for (IncarnaPower power : PlayerHelper.getAllPowersFrom(damagedPlayer).keySet())
             {
                 if (power instanceof CancelDamageSufferedPower cancelDamagePower)
                 {

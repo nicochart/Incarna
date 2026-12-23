@@ -28,9 +28,6 @@ public class LivingEntityDeathMixin
         {
             PlayerHelper.deltaPlayerIncarnaExperience(playerAttacker, ExperienceDeltaReasons.BOSS_KILL);
         }
-        else if (deadEntity.is(IncarnaTags.EntityTypes.HOSTILE))
-        {
-            PlayerHelper.deltaPlayerIncarnaExperience(playerAttacker, ExperienceDeltaReasons.HOSTILE_ENTITY_KILL);
-        }
+        //the other mobs only give Minecraft experience, that counts too (see PlayerExperienceMixin)
     }
 }

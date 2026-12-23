@@ -1,59 +1,44 @@
 package fr.factionbedrock.incarna.client.gui.tree;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import fr.factionbedrock.incarna.Incarna;
-import fr.factionbedrock.incarna.client.registry.IncarnaKeyBinds;
 import fr.factionbedrock.incarna.packet.MutationTreeC2SData;
 import fr.factionbedrock.incarna.tree.*;
-import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
-//The mutation tree of the world. Everybody can look at it, players with cheats can edit it
-public class MutationTreeScreen extends Screen
+//The editor of the mutation tree of the world, for players with cheats
+public class MutationTreeScreen extends TreeScreen
 {
     public enum Tool {NONE, ADD_START, ADD_GROUP, ADD_PATH, CUT_PATHS}
     private enum Drag {NONE, VIEW, BOX, PATH, MUTATION}
 
-    private static final int TOOLBAR_HEIGHT = 24;
-    private static final int PANEL_WIDTH = 140;
-    private static final int BAR_COLOR = 0xFF20232A;
-    private static final int BAR_BORDER_COLOR = 0xFF3B414D;
-    private static final int HINT_COLOR = 0xFFB4BCCB;
     //a new starting point takes the first one that isn't used yet
     private static final List<DyeColor> START_COLORS = List.of(DyeColor.LIME, DyeColor.ORANGE, DyeColor.PURPLE, DyeColor.LIGHT_BLUE, DyeColor.YELLOW, DyeColor.RED, DyeColor.PINK, DyeColor.CYAN);
 
     //kept if something else than the player closes the screen (death for example)
     @Nullable private static MutationTree unsavedTree;
 
-    private final boolean editable;
-    private final TreeCanvas canvas;
     private final TreeHistory history;
     private TreeChecker checker;
     private MutationTree savedTree = ServerLoadedTree.TREE;
@@ -62,63 +47,59 @@ public class MutationTreeScreen extends Screen
 
     private TreePanel panel;
     private Button undoButton, redoButton, saveButton;
-    private boolean refreshRequested = false, focusNameField = false;
+    private boolean focusNameField = false;
 
-    private int selectedId = 0;
     private Tool tool = Tool.NONE;
     private Drag drag = Drag.NONE;
-    private double dragDistance, grabX, grabY, scrolledSteps;
+    private double grabX, grabY;
     private int newPathNodeId = 0; //where the path being drawn starts, 0 if there is none
 
-    public MutationTreeScreen(Player player)
+    public MutationTreeScreen()
     {
-        super(text("title"));
-        this.editable = PlayerHelper.canEditMutationTree(player);
-        this.canvas = new TreeCanvas(editable);
-        this.history = new TreeHistory(editable && unsavedTree != null ? unsavedTree : savedTree);
+        super(new TreeCanvas(true));
+        wasEditing = true;
+        this.history = new TreeHistory(unsavedTree != null ? unsavedTree : savedTree);
         this.onTreeChanged();
     }
 
-    public static MutableComponent text(String key, Object ... args) {return Component.translatable("gui."+Incarna.MOD_ID+".mutation_tree."+key, args);}
-    public static void forgetUnsavedTree() {unsavedTree = null;}
-
-    public MutationTree getTree() {return history.getTree();}
-    public TreeChecker getChecker() {return checker;}
-    public int getSelectedId() {return selectedId;}
-    public Tool getTool() {return tool;}
-
-    @Nullable public Mutation getMutation(int id)
+    //from the screen of the players
+    public MutationTreeScreen(TreeCanvas previousCanvas, int selectedId)
     {
-        TreeNode group = this.getTree().getGroupOf(id);
-        return group == null ? null : group.getMutation(id);
+        this();
+        canvas.copyView(previousCanvas);
+        this.select(this.getTree().getNodeWith(selectedId) == null ? 0 : selectedId);
     }
 
-    public MutableComponent getPathName(TreePath path) {return Component.literal(this.getTree().getNode(path.from()).name() + " – " + this.getTree().getNode(path.to()).name());}
+    //nothing is kept from the previous world
+    public static void onJoinWorld()
+    {
+        unsavedTree = null;
+        wasEditing = false;
+    }
+
+    @Override public MutationTree getTree() {return history.getTree();}
+    @Override protected SidePanel<?> getPanel() {return panel;}
+    public TreeChecker getChecker() {return checker;}
+    public Tool getTool() {return tool;}
 
     // ----- widgets -----
 
     @Override protected void init()
     {
-        canvas.setArea(0, TOOLBAR_HEIGHT, editable ? this.width - PANEL_WIDTH : this.width, this.height);
+        canvas.setArea(0, TOOLBAR_HEIGHT, this.width - PANEL_WIDTH, this.height);
 
         int x = 2;
-        if (editable)
-        {
-            x = this.addToolButton(x, "add_start", Tool.ADD_START);
-            x = this.addToolButton(x, "add_group", Tool.ADD_GROUP);
-            x = this.addToolButton(x, "add_path", Tool.ADD_PATH);
-            this.undoButton = this.addIconButton(x, "undo", "←", this::undo);
-            this.redoButton = this.addIconButton(x + 20, "redo", "→", this::redo);
-            x += 42;
-        }
-        this.addIconButton(x, "show_everything", "◎", canvas::showEverything);
+        x = this.addToolButton(x, "add_start", Tool.ADD_START);
+        x = this.addToolButton(x, "add_group", Tool.ADD_GROUP);
+        x = this.addToolButton(x, "add_path", Tool.ADD_PATH);
+        this.undoButton = this.addIconButton(x, "undo", "←", this::undo);
+        this.redoButton = this.addIconButton(x + ICON_BUTTON_WIDTH, "redo", "→", this::redo);
+        this.addIconButton(x + 2 * ICON_BUTTON_WIDTH, "show_everything", "◎", canvas::showEverything);
 
-        if (editable)
-        {
-            int saveWidth = Math.max(this.font.width(text("save")), this.font.width(text("saved"))) + 10;
-            this.saveButton = this.addRenderableWidget(Button.builder(text("save"), button -> this.save(false)).bounds(this.width - saveWidth - 2, 2, saveWidth, 20).tooltip(Tooltip.create(text("save.tooltip"))).build());
-            this.panel = new TreePanel(this, this.width - PANEL_WIDTH + 6, TOOLBAR_HEIGHT + 6, PANEL_WIDTH - 12, this.height - 4);
-        }
+        int saveWidth = Math.max(this.font.width(text("save")), this.font.width(text("saved"))) + 10;
+        this.saveButton = this.addRenderableWidget(Button.builder(text("save"), button -> this.save(() -> {})).bounds(this.width - saveWidth - 2, 2, saveWidth, 20).tooltip(Tooltip.create(text("save.tooltip"))).build());
+        this.addIconButton(this.width - saveWidth - ICON_BUTTON_WIDTH - 3, "play", "▶", () -> this.leave(() -> new PlayerTreeScreen(canvas, selectedId)));
+        this.panel = new TreePanel(this, this.width - PANEL_WIDTH + 6, TOOLBAR_HEIGHT + 6, PANEL_WIDTH - 12, this.height - 4);
     }
 
     private int addToolButton(int x, String name, Tool tool)
@@ -129,32 +110,18 @@ public class MutationTreeScreen extends Screen
         return x + buttonWidth + 2;
     }
 
-    private Button addIconButton(int x, String name, String icon, Runnable onPress)
-    {
-        return this.addRenderableWidget(Button.builder(Component.literal(icon), button -> onPress.run()).bounds(x, 2, 20, 20).tooltip(Tooltip.create(text(name))).build());
-    }
-
-    //TreePanel adds its widgets
-    @Override public <T extends GuiEventListener & Renderable & NarratableEntry> T addRenderableWidget(T widget) {return super.addRenderableWidget(widget);}
-
-    //the widgets can't be replaced while one of them is handling a click : it is done just before the next frame
-    public void requestRefresh() {this.refreshRequested = true;}
-
-    private void refresh()
+    @Override protected void refresh()
     {
         if (checker.getTree() != this.getTree()) {this.onTreeChanged();}
-        this.rebuildWidgets();
+        super.refresh();
         if (focusNameField && panel.getNameField() != null)
         {
             this.setInitialFocus(panel.getNameField());
             panel.getNameField().moveCursorToEnd(false);
             panel.getNameField().setHighlightPos(0);
         }
-        this.refreshRequested = false;
         this.focusNameField = false;
     }
-
-    @Override protected void setInitialFocus() {}
 
     // ----- changes -----
 
@@ -187,6 +154,8 @@ public class MutationTreeScreen extends Screen
             return group.withMutation(change.apply(mutation), group.mutations().indexOf(mutation));
         }, action);
     }
+
+    public void changeLevels(UnaryOperator<LevelSettings> change, String action) {this.change(this.getTree().withLevels(change.apply(this.getTree().levels())), action);}
 
     private TreeNode createNode(boolean isStart, double mouseX, double mouseY)
     {
@@ -263,8 +232,7 @@ public class MutationTreeScreen extends Screen
     private void onUndoOrRedo()
     {
         this.onTreeChanged();
-        MutationTree tree = this.getTree();
-        boolean isSelectionGone = tree.getNode(selectedId) == null && tree.getPath(selectedId) == null && tree.getGroupOf(selectedId) == null;
+        boolean isSelectionGone = this.getTree().getNodeWith(selectedId) == null && this.getTree().getPath(selectedId) == null;
         this.select(isSelectionGone ? 0 : selectedId);
     }
 
@@ -272,21 +240,11 @@ public class MutationTreeScreen extends Screen
 
     // ----- selection and tools -----
 
-    public void select(int id)
+    @Override public void select(int id)
     {
         if (id != selectedId && tool == Tool.CUT_PATHS) {this.setTool(Tool.NONE);}
-        this.selectedId = id;
         history.endAction();
-        this.requestRefresh();
-    }
-
-    //selects something, and moves the view if it is outside
-    public void show(int id)
-    {
-        TreePath path = this.getTree().getPath(id);
-        TreeNode node = this.getTree().getNode(path == null ? id : path.from()), otherNode = path == null ? node : this.getTree().getNode(path.to());
-        if (node != null && !(canvas.isVisible(node) && canvas.isVisible(otherNode))) {canvas.centerOn((node.x() + otherNode.x()) / 2.0D, (node.y() + otherNode.y()) / 2.0D);}
-        this.select(id);
+        super.select(id);
     }
 
     private void setTool(Tool tool)
@@ -307,7 +265,7 @@ public class MutationTreeScreen extends Screen
         this.clearFocus();
         history.endAction();
         this.dragDistance = 0;
-        this.drag = editable && event.button() == InputConstants.MOUSE_BUTTON_LEFT ? this.onTreeClicked(event.x(), event.y(), doubleClick) : Drag.VIEW;
+        this.drag = event.button() == InputConstants.MOUSE_BUTTON_LEFT ? this.onTreeClicked(event.x(), event.y(), doubleClick) : Drag.VIEW;
         return true;
     }
 
@@ -403,9 +361,6 @@ public class MutationTreeScreen extends Screen
         return true;
     }
 
-    //the mouse can move a little during a simple click
-    private boolean hasMoved() {return dragDistance > 4.0D;}
-
     @Override public boolean mouseReleased(MouseButtonEvent event)
     {
         Drag finishedDrag = this.drag;
@@ -413,7 +368,7 @@ public class MutationTreeScreen extends Screen
         this.drag = Drag.NONE;
         history.endAction();
 
-        if (finishedDrag == Drag.VIEW && !hasMoved && editable) {this.onClickReleased(event);}
+        if (finishedDrag == Drag.VIEW && !hasMoved) {this.onClickReleased(event);}
         if (finishedDrag == Drag.MUTATION && hasMoved) {this.moveMutation(selectedId, event.x(), event.y());}
         if (finishedDrag == Drag.PATH) {this.onNewPathReleased(event.x(), event.y(), hasMoved);}
         return super.mouseReleased(event);
@@ -448,15 +403,6 @@ public class MutationTreeScreen extends Screen
         this.newPathNodeId = 0;
     }
 
-    @Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY)
-    {
-        if (!canvas.contains(mouseX, mouseY)) {return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);}
-        this.scrolledSteps += scrollY;
-        canvas.zoom((int) scrolledSteps, mouseX, mouseY);
-        this.scrolledSteps -= (int) scrolledSteps;
-        return true;
-    }
-
     @Override public boolean keyPressed(KeyEvent event)
     {
         if (event.isEscape() && tool != Tool.NONE)
@@ -464,68 +410,39 @@ public class MutationTreeScreen extends Screen
             this.setTool(Tool.NONE);
             return true;
         }
-        if (editable && event.hasControlDownWithQuirk())
+        if (event.hasControlDownWithQuirk())
         {
             switch (event.shortcutKey())
             {
                 case 'z' -> {if (event.hasShiftDown()) {this.redo();} else {this.undo();} return true;}
                 case 'y' -> {this.redo(); return true;}
-                case 's' -> {this.save(false); return true;}
+                case 's' -> {this.save(() -> {}); return true;}
                 default -> {}
             }
         }
         if (super.keyPressed(event)) {return true;}
-        if (this.getFocused() instanceof EditBox) {return false;}
-
-        if (editable && event.key() == InputConstants.KEY_DELETE)
-        {
-            this.deleteSelection();
-            return true;
-        }
-        if (IncarnaKeyBinds.TREE_KEY.matches(event))
-        {
-            this.onClose();
-            return true;
-        }
-        return false;
+        if (this.getFocused() instanceof EditBox || event.key() != InputConstants.KEY_DELETE) {return false;}
+        this.deleteSelection();
+        return true;
     }
 
     // ----- drawing -----
 
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {}
+    @Override protected boolean isMouseBusy() {return drag != Drag.NONE;}
+    @Override protected TreeCanvas.Target getTarget(int mouseX, int mouseY) {return drag == Drag.VIEW || drag == Drag.BOX ? TreeCanvas.Target.NOTHING : super.getTarget(mouseX, mouseY);}
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta)
+    @Override protected void drawTree(GuiGraphicsExtractor graphics, TreeCanvas.Target target, int mouseX, int mouseY)
     {
-        if (refreshRequested) {this.refresh();}
-
-        TreeCanvas.Target target = drag == Drag.VIEW || drag == Drag.BOX ? TreeCanvas.Target.NOTHING : canvas.getTarget(mouseX, mouseY);
-        int hoveredRowTargetId = editable ? panel.getHoveredTargetId() : 0;
-        if (hoveredRowTargetId != 0) {target = new TreeCanvas.Target(TreeCanvas.TargetType.NODE, hoveredRowTargetId);}
-
         int shownId = newPathNodeId != 0 ? newPathNodeId : selectedId;
-        canvas.startDrawing(graphics);
         canvas.drawPaths(graphics, shownId, target);
         if (newPathNodeId != 0 && canvas.contains(mouseX, mouseY)) {this.drawNewPath(graphics, mouseX, mouseY);}
         canvas.drawNodes(graphics, shownId, target);
         if (canvas.contains(mouseX, mouseY)) {this.drawTool(graphics, mouseX, mouseY);}
-        canvas.endDrawing(graphics);
-        this.drawHint(graphics, target, canvas.getNodeAt(mouseX, mouseY));
 
-        graphics.fill(0, 0, this.width, TOOLBAR_HEIGHT, BAR_COLOR);
-        graphics.fill(0, TOOLBAR_HEIGHT - 1, this.width, TOOLBAR_HEIGHT, BAR_BORDER_COLOR);
-        if (editable)
-        {
-            graphics.fill(this.width - PANEL_WIDTH, TOOLBAR_HEIGHT, this.width, this.height, BAR_COLOR);
-            graphics.fill(this.width - PANEL_WIDTH, TOOLBAR_HEIGHT - 1, this.width - PANEL_WIDTH + 1, this.height, BAR_BORDER_COLOR);
-            undoButton.active = history.canUndo();
-            redoButton.active = history.canRedo();
-            saveButton.active = this.hasUnsavedChanges();
-            saveButton.setMessage(text(saveButton.active ? "save" : "saved"));
-        }
-        else {graphics.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFFFF);}
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
-
-        if (canvas.contains(mouseX, mouseY) && drag == Drag.NONE) {this.drawTooltip(graphics, target, mouseX, mouseY);}
+        undoButton.active = history.canUndo();
+        redoButton.active = history.canRedo();
+        saveButton.active = this.hasUnsavedChanges();
+        saveButton.setMessage(text(saveButton.active ? "save" : "saved"));
     }
 
     private void drawNewPath(GuiGraphicsExtractor graphics, int mouseX, int mouseY)
@@ -541,73 +458,36 @@ public class MutationTreeScreen extends Screen
         {
             canvas.drawGhost(graphics, this.createNode(tool == Tool.ADD_START, mouseX, mouseY));
         }
-        if (drag == Drag.MUTATION && this.hasMoved() && this.getMutation(selectedId) != null)
+        if (drag == Drag.MUTATION && this.hasMoved() && this.getTree().getMutation(selectedId) != null)
         {
-            graphics.fakeItem(TreeCanvas.getIcon(this.getMutation(selectedId).icon()), (int) canvas.toTreeX(mouseX) - 8, (int) canvas.toTreeY(mouseY) - 8);
+            graphics.fakeItem(TreeCanvas.getIcon(this.getTree().getMutation(selectedId).icon()), (int) canvas.toTreeX(mouseX) - 8, (int) canvas.toTreeY(mouseY) - 8);
         }
     }
 
-    private void drawHint(GuiGraphicsExtractor graphics, TreeCanvas.Target target, @Nullable TreeNode node)
+    @Override protected Component getHint(TreeCanvas.Target target, int mouseX, int mouseY)
     {
-        if (this.getTree().nodes().isEmpty() && tool == Tool.NONE)
-        {
-            int centerX = (editable ? this.width - PANEL_WIDTH : this.width) / 2, y = this.height / 2 - 10;
-            for (FormattedCharSequence line : this.font.split(text(editable ? "empty.hint" : "empty.not_editable"), 180))
-            {
-                graphics.centeredText(this.font, line, centerX, y, HINT_COLOR);
-                y += 11;
-            }
-            return;
-        }
-
-        String hint = switch (tool)
+        TreeNode node = canvas.getNodeAt(mouseX, mouseY);
+        if (newPathNodeId != 0 && node != null && node.id() != newPathNodeId && !this.canAddPath(newPathNodeId, node.id())) {return text(this.getTree().areLinked(newPathNodeId, node.id()) ? "hint.already_linked" : "hint.two_starts");}
+        return text(switch (tool)
         {
             case ADD_START, ADD_GROUP -> "hint.place";
             case CUT_PATHS -> "hint.cut";
             case ADD_PATH -> newPathNodeId == 0 ? "hint.path_from" : "hint.path_to";
             case NONE ->
             {
+                if (this.getTree().nodes().isEmpty()) {yield "empty.hint";}
                 if (newPathNodeId != 0) {yield "hint.path_release";}
                 if (drag == Drag.MUTATION && this.hasMoved()) {yield "hint.mutation";}
                 yield target.type() == TreeCanvas.TargetType.PATH_HANDLE ? "hint.path_handle" : "hint.move";
             }
-        };
-        if (newPathNodeId != 0 && node != null && node.id() != newPathNodeId && !this.canAddPath(newPathNodeId, node.id())) {hint = this.getTree().areLinked(newPathNodeId, node.id()) ? "hint.already_linked" : "hint.two_starts";}
-        List<FormattedCharSequence> lines = this.font.split(text(hint), (editable ? this.width - PANEL_WIDTH : this.width) - 8);
-        int y = this.height - 10 * lines.size();
-        graphics.fill(0, y - 3, lines.stream().mapToInt(this.font::width).max().orElse(0) + 8, this.height, BAR_COLOR);
-        for (FormattedCharSequence line : lines)
-        {
-            graphics.text(this.font, line, 4, y, HINT_COLOR, false);
-            y += 10;
-        }
+        });
     }
 
-    private void drawTooltip(GuiGraphicsExtractor graphics, TreeCanvas.Target target, int mouseX, int mouseY)
-    {
-        if (target.type() != TreeCanvas.TargetType.NOTHING) {graphics.requestCursor(CursorTypes.POINTING_HAND);}
-        List<Component> lines = new ArrayList<>();
-        if (target.type() == TreeCanvas.TargetType.MUTATION)
-        {
-            Mutation mutation = this.getMutation(target.id());
-            lines.add(Component.literal(mutation.name()));
-            for (String power : mutation.powers()) {lines.add(TreePanel.getPowerName(power).append(" – ").append(TreePanel.getPowerDescription(power)).withStyle(ChatFormatting.GRAY));}
-        }
-        if (target.type() == TreeCanvas.TargetType.PATH && tool != Tool.CUT_PATHS && this.getTree().hasCuts(target.id()))
-        {
-            lines.add(text("path.cuts"));
-            for (TreePath path : this.getTree().paths())
-            {
-                if (this.getTree().areCut(path.id(), target.id())) {lines.add(Component.empty().append(TreeCanvas.SCISSORS).append(" ").append(this.getPathName(path)).withColor(TreeCanvas.CUT_COLOR));}
-            }
-        }
-        List<FormattedCharSequence> wrappedLines = lines.stream().flatMap(line -> this.font.split(line, 200).stream()).toList();
-        if (!lines.isEmpty()) {graphics.setTooltipForNextFrame(wrappedLines, mouseX, mouseY);}
-    }
+    @Override protected List<Component> getTooltip(TreeCanvas.Target target) {return tool == Tool.CUT_PATHS ? List.of() : super.getTooltip(target);}
 
     // ----- saving -----
 
-    private boolean hasUnsavedChanges() {return editable && !this.getTree().equals(savedTree);}
+    private boolean hasUnsavedChanges() {return !this.getTree().equals(savedTree);}
 
     @Override public void tick()
     {
@@ -625,7 +505,7 @@ public class MutationTreeScreen extends Screen
         }
     }
 
-    private void save(boolean thenClose)
+    private void save(Runnable then)
     {
         if (!this.hasUnsavedChanges()) {return;}
         if (savedBySomeoneElse)
@@ -634,38 +514,37 @@ public class MutationTreeScreen extends Screen
             {
                 this.savedBySomeoneElse = !replace;
                 this.minecraft.gui.setScreen(this);
-                if (replace) {this.save(thenClose);}
+                if (replace) {this.save(then);}
             }, text("replace"), text("replace.question"), text("replace.confirm"), CommonComponents.GUI_CANCEL));
             return;
         }
 
         this.sentTree = this.getTree();
         ClientPlayNetworking.send(new MutationTreeC2SData(sentTree));
-        if (thenClose) {this.close();}
+        then.run();
     }
 
-    private void close()
+    @Override public void onClose() {this.leave(() -> null);}
+
+    private void leave(Supplier<Screen> nextScreen)
     {
-        this.minecraft.gui.setScreen(null);
-        forgetUnsavedTree();
+        if (this.hasUnsavedChanges()) {this.minecraft.gui.setScreen(new UnsavedChangesScreen(nextScreen));}
+        else {this.open(nextScreen);}
     }
 
-    @Override public void onClose()
+    private void open(Supplier<Screen> nextScreen)
     {
-        if (this.hasUnsavedChanges()) {this.minecraft.gui.setScreen(new UnsavedChangesScreen());}
-        else {this.close();}
+        this.minecraft.gui.setScreen(nextScreen.get());
+        unsavedTree = null;
     }
 
-    @Override public void removed()
-    {
-        if (editable) {unsavedTree = this.hasUnsavedChanges() ? this.getTree() : null;}
-    }
+    @Override public void removed() {unsavedTree = this.hasUnsavedChanges() ? this.getTree() : null;}
 
     private class UnsavedChangesScreen extends ConfirmScreen
     {
-        public UnsavedChangesScreen()
+        public UnsavedChangesScreen(Supplier<Screen> nextScreen)
         {
-            super(save -> {if (save) {MutationTreeScreen.this.save(true);} else {MutationTreeScreen.this.close();}}, text("unsaved"), text("unsaved.question"), text("save"), text("unsaved.forget"));
+            super(save -> {if (save) {MutationTreeScreen.this.save(() -> MutationTreeScreen.this.open(nextScreen));} else {MutationTreeScreen.this.open(nextScreen);}}, text("unsaved"), text("unsaved.question"), text("save"), text("unsaved.forget"));
         }
 
         @Override protected void addButtons(LinearLayout buttons)

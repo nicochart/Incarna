@@ -16,7 +16,7 @@ public class PlayerEvents
             ItemStack stack = player.getItemInHand(hand);
             if (player.isCreative() || player.isSpectator()) {return InteractionResult.PASS;}
             boolean canUse = true;
-            for (IncarnaPower power : PlayerHelper.getAllPowersFrom(player))
+            for (IncarnaPower power : PlayerHelper.getAllPowersFrom(player).keySet())
             {
                 if (power instanceof ItemUseRestrictionPower itemRestrictionPower)
                 {

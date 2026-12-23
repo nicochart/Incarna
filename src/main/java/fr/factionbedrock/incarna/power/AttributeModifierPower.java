@@ -43,10 +43,11 @@ public class AttributeModifierPower extends IncarnaPower
     public void updatePlayerAttributeModifier(ServerPlayer player, int powerLevel)
     {
         AttributeInstance attribute = player.getAttribute(this.attribute);
-        if (attribute != null)
+        AttributeModifier modifier = this.getModifier(powerLevel);
+        if (attribute != null && !modifier.equals(attribute.getModifier(this.modifierId)))
         {
             attribute.removeModifier(this.modifierId);
-            attribute.addTransientModifier(this.getModifier(powerLevel));
+            attribute.addTransientModifier(modifier);
         }
     }
 

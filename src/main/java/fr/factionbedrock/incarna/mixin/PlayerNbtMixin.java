@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Player.class)
 public class PlayerNbtMixin
 {
-    private static String incarna_experience = "incarna_experience";
     private static String team = "team";
     private static String species = "species";
 
@@ -20,7 +19,6 @@ public class PlayerNbtMixin
     private void read(ValueInput nbt, CallbackInfo info)
     {
         Player player = (Player) (Object) this;
-        nbt.getInt(incarna_experience).ifPresent((value) -> player.getEntityData().set(IncarnaTrackedData.INCARNA_EXPERIENCE, value));
         nbt.getString(team).ifPresent((value) -> player.getEntityData().set(IncarnaTrackedData.TEAM, value));
         nbt.getString(species).ifPresent((value) -> player.getEntityData().set(IncarnaTrackedData.SPECIES, value));
     }
@@ -29,7 +27,6 @@ public class PlayerNbtMixin
     private void write(ValueOutput nbt, CallbackInfo info)
     {
         Player player = (Player) (Object) this;
-        nbt.putInt(incarna_experience, player.getEntityData().get(IncarnaTrackedData.INCARNA_EXPERIENCE));
         nbt.putString(team, player.getEntityData().get(IncarnaTrackedData.TEAM));
         nbt.putString(species, player.getEntityData().get(IncarnaTrackedData.SPECIES));
     }

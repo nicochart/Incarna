@@ -5,6 +5,7 @@ import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.level.ServerPlayer;
 
 public class IncarnaNetworking
 {
@@ -16,6 +17,7 @@ public class IncarnaNetworking
         PayloadTypeRegistry.clientboundPlay().register(IncarnaData.ID, IncarnaData.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(IncarnaS2CSynchData.ID, IncarnaS2CSynchData.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(IncarnaS2CSynchData.ID, IncarnaS2CSynchData.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(MutationChoiceC2SData.ID, MutationChoiceC2SData.CODEC);
         PayloadTypeRegistry.clientboundPlay().registerLarge(MutationTreeS2CData.ID, MutationTreeS2CData.CODEC, MAX_TREE_SIZE);
         PayloadTypeRegistry.serverboundPlay().registerLarge(MutationTreeC2SData.ID, MutationTreeC2SData.CODEC, MAX_TREE_SIZE);
     }
@@ -24,19 +26,33 @@ public class IncarnaNetworking
     {
         ServerPlayNetworking.registerGlobalReceiver(IncarnaData.ID, (payload, context) ->
         {
+            ServerPlayer player = context.player();
             if (payload.name().equals("ability_use"))
             {
-                PlayerHelper.onPlayerUseAbility(context.player());
+                if (PlayerHelper.canUseAbility(player)) {PlayerHelper.onPlayerUseAbility(player);}
+            }
+            else if (PlayerHelper.canEditMutationTree(player))
+            {
+                if (payload.name().equals("gain_level")) {PlayerHelper.givePlayerLevel(player);}
+                else if (payload.name().equals("restart")) {PlayerHelper.resetPlayerProgress(player);}
             }
         });
+
+        ServerPlayNetworking.registerGlobalReceiver(MutationChoiceC2SData.ID, (payload, context) -> PlayerHelper.onPlayerChooseMutation(context.player(), payload));
 
         ServerPlayNetworking.registerGlobalReceiver(MutationTreeC2SData.ID, (payload, context) ->
         {
             if (PlayerHelper.canEditMutationTree(context.player()))
             {
+                boolean hadStarts = !PlayerHelper.getMutationTree(context.player()).getStarts().isEmpty();
                 MutationTreeSavedData.get(context.server()).setTree(payload.tree());
                 context.server().getDataStorage().scheduleSave(); //there is no autosave while the editor pauses the game
-                PlayerLookup.all(context.server()).forEach(player -> ServerPlayNetworking.send(player, new MutationTreeS2CData(payload.tree())));
+                for (ServerPlayer player : PlayerLookup.all(context.server()))
+                {
+                    ServerPlayNetworking.send(player, new MutationTreeS2CData(payload.tree()));
+                    PlayerHelper.adaptPlayerProgress(player);
+                    if (!hadStarts && player != context.player()) {PlayerHelper.proposeStartingPoint(player);}
+                }
             }
         });
     }

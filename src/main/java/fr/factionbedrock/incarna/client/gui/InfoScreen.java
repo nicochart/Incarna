@@ -2,7 +2,7 @@ package fr.factionbedrock.incarna.client.gui;
 
 import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.config.ServerLoadedConfig;
-import fr.factionbedrock.incarna.util.ExperienceLevelProgressionInfo;
+import fr.factionbedrock.incarna.tree.PlayerProgress;
 import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,24 +22,26 @@ public class InfoScreen extends Screen
 
     @Override public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta)
     {
-        ExperienceLevelProgressionInfo progressInfo = PlayerHelper.getPlayerIncarnaLevelProgressionInfo(player);
+        PlayerProgress progress = PlayerHelper.getPlayerProgress(player);
 
         int text_height = 20;
         context.centeredText(this.font, this.title, this.width / 2, text_height, 0xFFFFFFFF);
         text_height+=20;
         context.centeredText(this.font, Component.translatable("gui."+Incarna.MOD_ID+".info_screen.player_level"), this.width / 2, text_height, 0xFFFFFFFF);
         text_height+=10;
-        context.centeredText(this.font, Component.literal("" + progressInfo.currentLevel()), this.width / 2, text_height, 0xFFFF0000);
+        context.centeredText(this.font, Component.literal("" + progress.getLevel()), this.width / 2, text_height, 0xFFFF0000);
+
+        text_height+=20;
+        context.centeredText(this.font, Component.translatable("gui."+Incarna.MOD_ID+".info_screen.player_mutation_points"), this.width / 2, text_height, 0xFFFFFFFF);
+        text_height+=10;
+        context.centeredText(this.font, Component.literal("" + progress.points()), this.width / 2, text_height, 0xFFFF0000);
 
         text_height+=20;
         context.centeredText(this.font, Component.translatable("gui."+Incarna.MOD_ID+".info_screen.player_next_level_progression"), this.width / 2, text_height, 0xFFFFFFFF);
-        text_height+=10;
-        context.centeredText(this.font, Component.literal(progressInfo.progression() + " / "+progressInfo.stepXpDelta() + " ("+Math.round(progressInfo.progressionPercentage() * 10.0F) / 10.0F + "%)"), this.width / 2, text_height, 0xFFFF0000);
-
-        text_height+=20;
-        context.centeredText(this.font, Component.translatable("gui."+Incarna.MOD_ID+".info_screen.player_experience"), this.width / 2, text_height, 0xFFFFFFFF);
-        text_height+=10;
-        context.centeredText(this.font, Component.literal("" + progressInfo.currentXp()), this.width / 2, text_height, 0xFFFF0000);
+        text_height+=14;
+        LevelGauges gauges = new LevelGauges(this.width / 2 - 70, text_height, 140, true);
+        gauges.extractRenderState(context, mouseX, mouseY, delta);
+        text_height+=gauges.getHeight() - 10;
 
         if (ServerLoadedConfig.DISPLAY_DEBUG_INFO_IN_INFO_SCREEN)
         {

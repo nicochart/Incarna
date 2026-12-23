@@ -27,7 +27,7 @@ public class ProjectileEntityHitOrDeflectMixin
         Entity target = entityHitResult.getEntity();
         if (target instanceof ServerPlayer player)
         {
-            for (IncarnaPower power : PlayerHelper.getAllPowersFrom(player))
+            for (IncarnaPower power : PlayerHelper.getAllPowersFrom(player).keySet())
             {
                 if (power instanceof ActionOnProjectileHitPower actionPower)
                 {

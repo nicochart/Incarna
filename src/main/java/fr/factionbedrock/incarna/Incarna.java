@@ -32,6 +32,7 @@ public class Incarna implements ModInitializer, ClientModInitializer
 		IncarnaBlockEntities.load();
 		IncarnaMobEffects.load();
 		IncarnaTrackedData.load();
+		IncarnaAttachments.load();
 		PlayerEvents.registerUseItemCallback();
 		IncarnaNetworking.registerData();
 		IncarnaNetworking.registerServerReceiver();

@@ -10,15 +10,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import static fr.factionbedrock.incarna.util.ExperienceHelper.MIN_INCARNA_EXPERIENCE;
-
 @Mixin(Player.class)
 public class PlayerDataTrackerMixin
 {
 	@Inject(at = @At("RETURN"), method = "defineSynchedData")
 	private void init(SynchedEntityData.Builder builder, CallbackInfo info)
 	{
-		builder.define(IncarnaTrackedData.INCARNA_EXPERIENCE, MIN_INCARNA_EXPERIENCE);
 		builder.define(IncarnaTrackedData.TEAM, IncarnaTeams.DEFAULT.name());
 		builder.define(IncarnaTrackedData.SPECIES, IncarnaSpecies.DEFAULT.name());
 	}

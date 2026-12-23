@@ -1,3 +1,4 @@
 package fr.factionbedrock.incarna.util;
 
-public record ExperienceDeltaReason(int delta) {}
+//points added to each gauge of the current level, 1 point = 1 second (see LevelSettings)
+public record ExperienceDeltaReason(int time, int actions) {}

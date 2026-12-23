@@ -23,7 +23,7 @@ public class PlayerDeathMixin
         PlayerHelper.deltaPlayerIncarnaExperience(deadPlayer, ExperienceDeltaReasons.DEATH);
         Entity attackerEntity = damageSource.getEntity();
 
-        if (attackerEntity instanceof Player attackerPlayer)
+        if (attackerEntity instanceof Player attackerPlayer && attackerPlayer != deadPlayer)
         {
             ExperienceDeltaReason deltaReason = PlayerHelper.arePlayersInSameTeam(deadPlayer, attackerPlayer) ? ExperienceDeltaReasons.ALLY_PLAYER_KILL : ExperienceDeltaReasons.NON_ALLY_PLAYER_KILL;
             PlayerHelper.deltaPlayerIncarnaExperience(attackerPlayer, deltaReason);
@@ -34,10 +34,8 @@ public class PlayerDeathMixin
     private void applyOnCopyFrom(ServerPlayer oldPlayer, boolean alive, CallbackInfo info)
     {
         ServerPlayer newPlayer = (ServerPlayer) (Object) this;
-        int incarna_experience = oldPlayer.getEntityData().get(IncarnaTrackedData.INCARNA_EXPERIENCE);
         String team = oldPlayer.getEntityData().get(IncarnaTrackedData.TEAM);
         String species = oldPlayer.getEntityData().get(IncarnaTrackedData.SPECIES);
-        newPlayer.getEntityData().set(IncarnaTrackedData.INCARNA_EXPERIENCE, incarna_experience);
         newPlayer.getEntityData().set(IncarnaTrackedData.TEAM, team);
         newPlayer.getEntityData().set(IncarnaTrackedData.SPECIES, species);
     }

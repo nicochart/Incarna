@@ -29,27 +29,29 @@ public class TreeCanvas
 {
     public static final int CUT_COLOR = 0xFFF0625A;
     public static final int SELECTED_COLOR = 0xFFFFFFFF;
-    private static final Identifier SCISSORS_SPRITE = Incarna.id("mutation_tree/scissors");
+    public static final int OWNED_COLOR = 0xFF7FD36B;
+    public static final int DISABLED_COLOR = 0xFFA8A8A8;
+    protected static final Identifier SCISSORS_SPRITE = Incarna.id("mutation_tree/scissors");
     public static final Component SCISSORS = Component.object(new AtlasSprite(AtlasIds.GUI, SCISSORS_SPRITE), Component.literal("✂"));
-    private static final int BACKGROUND_COLOR = 0xFF16181D;
+    protected static final int BACKGROUND_COLOR = 0xFF16181D;
     private static final int GRID_COLOR = 0x0AFFFFFF;
-    private static final int BOX_COLOR = 0xFF282C35;
-    private static final int BORDER_COLOR = 0xFF667083;
+    protected static final int BOX_COLOR = 0xFF282C35;
+    protected static final int BORDER_COLOR = 0xFF667083;
     private static final int SLOT_COLOR = 0xFF191B21;
-    private static final int PATH_COLOR = 0xFF97A1B3;
+    protected static final int PATH_COLOR = 0xFF97A1B3;
     private static final int LIGHT_TEXT_COLOR = 0xFFB4BCCB;
 
     private static final int GRID_SIZE = 8;
-    private static final int SLOT_SIZE = 18;
+    protected static final int SLOT_SIZE = 18;
     private static final int SLOTS_PER_ROW = 5;
     private static final int HEADER_HEIGHT = 24;
     private static final Component START_TEXT = Component.translatable("gui."+Incarna.MOD_ID+".mutation_tree.start");
     private static final Component SINGLE_CHOICE_TEXT = Component.translatable("gui."+Incarna.MOD_ID+".mutation_tree.single_choice");
 
     private final Minecraft minecraft = Minecraft.getInstance();
-    private final Font font = minecraft.font;
+    protected final Font font = minecraft.font;
     private final boolean editable;
-    private MutationTree tree = MutationTree.EMPTY;
+    protected MutationTree tree = MutationTree.EMPTY;
     private TreeChecker checker = new TreeChecker(tree);
 
     private int left, top, right, bottom;
@@ -61,6 +63,14 @@ public class TreeCanvas
 
     public void setTree(MutationTree tree) {this.tree = tree;}
     public void setChecker(TreeChecker checker) {this.checker = checker;}
+
+    //same place and same zoom as another canvas
+    public void copyView(TreeCanvas other)
+    {
+        this.guiScale = other.guiScale;
+        this.zoom = other.zoom;
+        this.centerOn(other.centerX, other.centerY);
+    }
 
     public void setArea(int left, int top, int right, int bottom)
     {
@@ -133,7 +143,7 @@ public class TreeCanvas
 
     private int getSlotCount(TreeNode group) {return group.mutations().size() + (editable ? 1 : 0);}
 
-    private ScreenRectangle getBox(TreeNode node)
+    protected ScreenRectangle getBox(TreeNode node)
     {
         int width = Math.max(60, font.width(node.name()) + 30), height = HEADER_HEIGHT;
         if (node.isStart())
@@ -151,7 +161,7 @@ public class TreeCanvas
         return new ScreenRectangle(node.x() - width / 2, node.y() - height / 2, width, height);
     }
 
-    private ScreenRectangle getSlot(TreeNode group, int index)
+    protected ScreenRectangle getSlot(TreeNode group, int index)
     {
         ScreenRectangle box = this.getBox(group);
         int firstX = box.left() + (box.width() - Math.min(this.getSlotCount(group), SLOTS_PER_ROW) * SLOT_SIZE) / 2;
@@ -246,21 +256,26 @@ public class TreeCanvas
         this.drawTerritories(graphics);
         this.drawGrid(graphics);
 
-        //the selected path (or the one under the mouse) shows the paths it cuts
-        TreePath mainPath = tree.getPath(selectedId) != null ? tree.getPath(selectedId) : tree.getPath(hovered.id());
         for (TreePath path : tree.paths())
         {
-            boolean isMain = path == mainPath, isCut = mainPath != null && tree.areCut(mainPath.id(), path.id());
-            int color = isCut ? CUT_COLOR : isMain || path.id() == hovered.id() ? SELECTED_COLOR : PATH_COLOR;
+            PathStyle style = this.getPathStyle(path, selectedId, hovered);
             TreeNode from = tree.getNode(path.from()), to = tree.getNode(path.to());
-            this.drawLine(graphics, from.x(), from.y(), to.x(), to.y(), isMain ? 3 : 2, color, isCut);
+            this.drawLine(graphics, from.x(), from.y(), to.x(), to.y(), style.thickness(), style.color(), style.isDashed());
         }
         for (TreePath path : tree.paths())
         {
-            if (!tree.hasCuts(path.id())) {continue;}
-            boolean isCut = mainPath != null && tree.areCut(mainPath.id(), path.id());
-            this.drawScissors(graphics, this.getMiddle(path), isCut ? CUT_COLOR : path == mainPath ? SELECTED_COLOR : PATH_COLOR);
+            PathStyle style = this.getPathStyle(path, selectedId, hovered);
+            if (style.hasScissors()) {this.drawScissors(graphics, this.getMiddle(path), style.color());}
         }
+    }
+
+    //the selected path (or the one under the mouse) shows the paths it cuts
+    protected PathStyle getPathStyle(TreePath path, int selectedId, Target hovered)
+    {
+        TreePath mainPath = tree.getPath(selectedId) != null ? tree.getPath(selectedId) : tree.getPath(hovered.id());
+        boolean isMain = path == mainPath, isCut = mainPath != null && tree.areCut(mainPath.id(), path.id());
+        int color = isCut ? CUT_COLOR : isMain || path.id() == hovered.id() ? SELECTED_COLOR : PATH_COLOR;
+        return new PathStyle(color, isMain ? 3 : 2, isCut, tree.hasCuts(path.id()));
     }
 
     public void drawNodes(GuiGraphicsExtractor graphics, int selectedId, Target hovered)
@@ -312,7 +327,7 @@ public class TreeCanvas
     private List<DyeColor> getColors(TreeNode node) {return node.isStart() ? List.of(node.color()) : checker.getStartsLeadingTo(node).stream().map(TreeNode::color).toList();}
     private static int getTerritoryColor(DyeColor color) {return ARGB.srgbLerp(0.2F, BACKGROUND_COLOR, color.getTextureDiffuseColor());}
 
-    private void drawNode(GuiGraphicsExtractor graphics, TreeNode node, int selectedId, Target hovered)
+    protected void drawNode(GuiGraphicsExtractor graphics, TreeNode node, int selectedId, Target hovered)
     {
         ScreenRectangle box = this.getBox(node);
         List<DyeColor> colors = this.getColors(node);
@@ -332,10 +347,26 @@ public class TreeCanvas
             boolean isSelected = !isAddSlot && selectedId == node.mutations().get(i).id();
             graphics.fill(slot.left(), slot.top(), slot.right(), slot.bottom(), SLOT_COLOR);
             graphics.outline(slot.left(), slot.top(), SLOT_SIZE, SLOT_SIZE, isSelected ? SELECTED_COLOR : isHovered ? PATH_COLOR : BOX_COLOR);
-            if (isAddSlot) {graphics.centeredText(font, "+", slot.left() + SLOT_SIZE / 2, slot.top() + 5, isHovered ? SELECTED_COLOR : BORDER_COLOR);}
-            else {graphics.fakeItem(getIcon(node.mutations().get(i).icon()), slot.left() + 1, slot.top() + 1);}
+            if (isAddSlot)
+            {
+                graphics.centeredText(font, "+", slot.left() + SLOT_SIZE / 2, slot.top() + 5, isHovered ? SELECTED_COLOR : BORDER_COLOR);
+                continue;
+            }
+            graphics.fakeItem(getIcon(node.mutations().get(i).icon()), slot.left() + 1, slot.top() + 1);
+            this.drawRanks(graphics, slot, node.mutations().get(i));
         }
     }
+
+    //one small bar for each rank, lit if the player has it
+    private void drawRanks(GuiGraphicsExtractor graphics, ScreenRectangle slot, Mutation mutation)
+    {
+        int ranks = mutation.getMaxRank(), firstX = slot.left() + (SLOT_SIZE - ranks * 5 - 1) / 2;
+        if (ranks == 1) {return;}
+        graphics.fill(firstX, slot.bottom() - 4, firstX + ranks * 5 + 1, slot.bottom(), BACKGROUND_COLOR);
+        for (int i = 0; i < ranks; i++) {graphics.fill(firstX + 1 + i * 5, slot.bottom() - 3, firstX + 5 + i * 5, slot.bottom() - 1, i < this.getRank(mutation) ? OWNED_COLOR : BORDER_COLOR);}
+    }
+
+    protected int getRank(Mutation mutation) {return 0;}
 
     private void drawHeader(GuiGraphicsExtractor graphics, TreeNode node, ScreenRectangle box)
     {
@@ -363,7 +394,7 @@ public class TreeCanvas
         graphics.pose().popMatrix();
     }
 
-    private void drawBoxOutline(GuiGraphicsExtractor graphics, TreeNode node, int color)
+    protected void drawBoxOutline(GuiGraphicsExtractor graphics, TreeNode node, int color)
     {
         ScreenRectangle box = this.getBox(node);
         fillRounded(graphics, box.left() - 2, box.top() - 2, box.right() + 2, box.bottom() + 2, 3, color);
@@ -395,7 +426,7 @@ public class TreeCanvas
         graphics.pose().popMatrix();
     }
 
-    private static void fillRounded(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int radius, int color)
+    protected static void fillRounded(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int radius, int color)
     {
         graphics.fill(left, top + radius, right, bottom - radius, color);
         for (int i = 0; i < radius; i++)
@@ -408,6 +439,8 @@ public class TreeCanvas
 
     //the item may come from a mod that isn't installed anymore
     public static ItemStack getIcon(Identifier id) {return BuiltInRegistries.ITEM.getOptional(id).map(Item::getDefaultInstance).orElseGet(Items.BARRIER::getDefaultInstance);}
+
+    protected record PathStyle(int color, int thickness, boolean isDashed, boolean hasScissors) {}
 
     public enum TargetType {NOTHING, NODE, PATH_HANDLE, MUTATION, ADD_MUTATION, PATH}
 

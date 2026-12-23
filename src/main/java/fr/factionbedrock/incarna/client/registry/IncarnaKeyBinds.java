@@ -3,7 +3,7 @@ package fr.factionbedrock.incarna.client.registry;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.client.gui.InfoScreen;
-import fr.factionbedrock.incarna.client.gui.tree.MutationTreeScreen;
+import fr.factionbedrock.incarna.client.gui.tree.TreeScreen;
 import fr.factionbedrock.incarna.packet.IncarnaData;
 import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -67,7 +67,7 @@ public class IncarnaKeyBinds
             {
                 if (client.player != null)
                 {
-                    client.gui.setScreen(new MutationTreeScreen(client.player));
+                    client.gui.setScreen(TreeScreen.create(client.player));
                 }
             }
         });
