@@ -1,7 +1,12 @@
 package fr.factionbedrock.incarna.client.packet;
 
+import fr.factionbedrock.incarna.client.gui.tree.MutationTreeScreen;
 import fr.factionbedrock.incarna.config.ServerLoadedConfig;
 import fr.factionbedrock.incarna.packet.IncarnaS2CSynchData;
+import fr.factionbedrock.incarna.packet.MutationTreeS2CData;
+import fr.factionbedrock.incarna.tree.MutationTree;
+import fr.factionbedrock.incarna.tree.ServerLoadedTree;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 public class IncarnaClientNetworking
@@ -14,6 +19,15 @@ public class IncarnaClientNetworking
             {
                 ServerLoadedConfig.storeServerParams(payload.xpGainMultiplier(), payload.xpLossMultiplier(), payload.displayDebugInfoInInfoScreen());
             }
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(MutationTreeS2CData.ID, (payload, context) -> ServerLoadedTree.TREE = payload.tree());
+
+        //nothing is kept from the previous world
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+        {
+            ServerLoadedTree.TREE = MutationTree.EMPTY;
+            MutationTreeScreen.forgetUnsavedTree();
         });
     }
 }
