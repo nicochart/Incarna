@@ -6,6 +6,7 @@ import fr.factionbedrock.incarna.client.registry.IncarnaKeyBinds;
 import fr.factionbedrock.incarna.config.IncarnaConfig;
 import fr.factionbedrock.incarna.config.IncarnaConfigLoader;
 import fr.factionbedrock.incarna.config.ServerLoadedConfig;
+import fr.factionbedrock.incarna.event.ComposedPowerEvents;
 import fr.factionbedrock.incarna.event.PlayerEvents;
 import fr.factionbedrock.incarna.events.IncarnaPlayerEvents;
 import fr.factionbedrock.incarna.packet.IncarnaNetworking;
@@ -34,6 +35,7 @@ public class Incarna implements ModInitializer, ClientModInitializer
 		IncarnaTrackedData.load();
 		IncarnaAttachments.load();
 		PlayerEvents.registerUseItemCallback();
+		ComposedPowerEvents.registerComposedPowerEvents();
 		IncarnaNetworking.registerData();
 		IncarnaNetworking.registerServerReceiver();
 		IncarnaPlayerEvents.registerPlayerEvents();

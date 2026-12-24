@@ -1,6 +1,8 @@
 package fr.factionbedrock.incarna.tree;
 
 import fr.factionbedrock.incarna.Incarna;
+import fr.factionbedrock.incarna.power.composed.ComposedPower;
+import fr.factionbedrock.incarna.registry.IncarnaPowerConditions;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
@@ -98,7 +100,18 @@ public class TreeChecker
             if (node.isStart() && tree.getPathsOf(node.id()).isEmpty()) {this.warn(node.id(), "start_without_path", node.name());}
             if (!node.isStart() && !starts.isEmpty() && !reachable.contains(node.id())) {this.warn(node.id(), "unreachable_group", node.name());}
             if (!node.isStart() && node.mutations().isEmpty()) {this.warn(node.id(), "empty_group", node.name());}
+            for (Mutation mutation : node.mutations())
+            {
+                if (tree.getComposedPowers(mutation).stream().anyMatch(this::isUnfinished)) {this.warn(mutation.id(), "incomplete_power", mutation.name());}
+            }
         }
+    }
+
+    //something must still be chosen, or a mutation of its conditions has been deleted
+    private boolean isUnfinished(ComposedPower power)
+    {
+        return !power.isComplete() || power.lines().stream().flatMap(List::stream).filter(part -> part.type() == IncarnaPowerConditions.MUTATION)
+                .flatMap(part -> part.get(IncarnaPowerConditions.MUTATIONS).stream()).anyMatch(id -> tree.getMutation(id) == null);
     }
 
     //detour : a way to get the first group of another starting point without losing its own
@@ -134,7 +147,7 @@ public class TreeChecker
         this.warnings.add(new Warning(targetId, Component.translatable("gui." + Incarna.MOD_ID + ".mutation_tree.warning." + warning, args)));
     }
 
-    //targetId : the node or the path to look at
+    //targetId : the node, the mutation or the path to look at
     public record Warning(int targetId, Component text) {}
 
     private record Route(@Nullable Route previous, TreeNode node, @Nullable TreePath path, BitSet closedPaths, int length)

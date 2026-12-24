@@ -1,6 +1,7 @@
 package fr.factionbedrock.incarna.client.gui.tree;
 
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import fr.factionbedrock.incarna.client.gui.SearchField;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.Button;
@@ -18,14 +19,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
 
 //Choice of an icon among all the items of the game, including the ones added by mods
@@ -49,29 +48,21 @@ public class ItemPickerScreen extends Screen
             if (item == Items.AIR) {continue;}
             Identifier id = BuiltInRegistries.ITEM.getKey(item);
             ItemStack stack = item.getDefaultInstance();
-            this.items.add(new SearchableItem(id, stack, simplify(stack.getHoverName().getString())));
+            this.items.add(new SearchableItem(id, stack, SearchField.simplify(stack.getHoverName().getString())));
         }
     }
-
-    //"Épée" is found with "epee"
-    private static String simplify(String text) {return StringUtils.stripAccents(text).toLowerCase(Locale.ROOT);}
 
     @Override protected void init()
     {
         int columns = Math.clamp((this.width - 40) / SLOT_SIZE, 1, 18), gridWidth = columns * SLOT_SIZE + 8, x = (this.width - gridWidth) / 2;
         ItemGrid grid = this.addRenderableWidget(new ItemGrid(x, 50, columns, this.height - 84));
 
-        EditBox searchField = this.addRenderableWidget(new EditBox(this.font, x, 24, gridWidth, 20, MutationTreeScreen.text("search")));
-        String hint = searchField.getMessage().getString();
-        searchField.setValue(this.search);
-        searchField.setSuggestion(search.isEmpty() ? hint : null);
-        searchField.setResponder(text ->
+        EditBox searchField = this.addRenderableWidget(new SearchField(this.font, x, 24, gridWidth, 20, MutationTreeScreen.text("search"), search, text ->
         {
             this.search = text;
-            this.foundItems = this.findItems(simplify(text).strip());
-            searchField.setSuggestion(text.isEmpty() ? hint : null);
+            this.foundItems = this.findItems(SearchField.simplify(text));
             grid.setScrollAmount(0);
-        });
+        }));
 
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose()).bounds(this.width / 2 - 50, this.height - 26, 100, 20).build());
         this.setInitialFocus(searchField);

@@ -3,6 +3,7 @@ package fr.factionbedrock.incarna.mixin;
 import fr.factionbedrock.incarna.power.AttributeModifierPower;
 import fr.factionbedrock.incarna.power.IncarnaPower;
 import fr.factionbedrock.incarna.power.IncarnaTickablePower;
+import fr.factionbedrock.incarna.power.composed.PlayerComposedPowers;
 import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,5 +37,6 @@ public class PlayerTickMixin
                 modifierPower.updatePlayerAttributeModifier(player, level);
             }
         });
+        PlayerComposedPowers.of(player).tick();
     }
 }

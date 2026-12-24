@@ -7,11 +7,16 @@ import fr.factionbedrock.incarna.choice.IncarnaTeam;
 import fr.factionbedrock.incarna.config.ServerLoadedConfig;
 import fr.factionbedrock.incarna.power.AbilityPower;
 import fr.factionbedrock.incarna.power.IncarnaPower;
+import fr.factionbedrock.incarna.power.composed.ComposedPower;
+import fr.factionbedrock.incarna.power.composed.InstantInfo;
+import fr.factionbedrock.incarna.power.composed.PlayerComposedPowers;
 import fr.factionbedrock.incarna.packet.IncarnaData;
 import fr.factionbedrock.incarna.packet.MutationChoiceC2SData;
 import fr.factionbedrock.incarna.registry.*;
 import fr.factionbedrock.incarna.tree.*;
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -149,7 +154,8 @@ public class PlayerHelper
     public static boolean canEditMutationTree(Player player) {return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);}
 
     public static boolean canUseAbility(Player player) {return !player.hasEffect(IncarnaMobEffects.ABILITY_COOLDOWN) && hasAbility(player);}
-    public static boolean hasAbility(Player player) {return getPlayerSpecies(player).hasAbility() || getAllPowersFrom(player).keySet().stream().anyMatch(power -> power instanceof AbilityPower);}
+    public static boolean hasAbility(Player player) {return hasPowerAbility(player) || getComposedPowersFrom(player).stream().anyMatch(power -> power.hasInstant(IncarnaPowerInstants.ABILITY));}
+    private static boolean hasPowerAbility(Player player) {return getPlayerSpecies(player).hasAbility() || getAllPowersFrom(player).keySet().stream().anyMatch(power -> power instanceof AbilityPower);}
 
     public static void onPlayerUseAbility(ServerPlayer player)
     {
@@ -162,7 +168,11 @@ public class PlayerHelper
         });
         IncarnaSpecie playerSpecie = PlayerHelper.getPlayerSpecies(player);
         IncarnaHelper.runFunction(player, "ability/" + playerSpecie.name());
-        player.addEffect(new MobEffectInstance(IncarnaMobEffects.ABILITY_COOLDOWN, 600));
+
+        //each composed ability has its own cooldown : the key works again as soon as one of them is ready
+        List<ComposedPower> composedAbilities = PlayerComposedPowers.happen(player, IncarnaPowerInstants.ABILITY, InstantInfo.NOTHING);
+        int cooldown = hasPowerAbility(player) ? 600 : composedAbilities.stream().mapToInt(power -> (int) Math.ceil(power.cooldown() * 20)).min().orElse(0);
+        if (cooldown > 0) {player.addEffect(new MobEffectInstance(IncarnaMobEffects.ABILITY_COOLDOWN, cooldown));}
     }
 
     //power -> level. The level is the rank of the mutation, and always 1 for the team and the species
@@ -187,6 +197,16 @@ public class PlayerHelper
             }
         }
         return powers;
+    }
+
+    //the powers composed in the game, from the mutations only. A power that comes from several mutations only counts once
+    public static List<ComposedPower> getComposedPowersFrom(Player player)
+    {
+        PlayerProgress progress = getPlayerProgress(player);
+        MutationTree tree = getMutationTree(player);
+        Stream<Mutation> mutations = tree.nodes().stream().flatMap(group -> group.mutations().stream()).filter(mutation -> progress.getRank(mutation.id()) > 0);
+        Set<Integer> powerIds = mutations.flatMap(mutation -> mutation.composedPowers().stream()).collect(Collectors.toSet());
+        return tree.composedPowers().stream().filter(power -> powerIds.contains(power.id()) && power.isComplete()).toList();
     }
 
     //a mutation can be lost, or changed by the creator of the tree while the player is away

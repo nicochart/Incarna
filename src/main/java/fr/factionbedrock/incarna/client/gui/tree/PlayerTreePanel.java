@@ -1,6 +1,8 @@
 package fr.factionbedrock.incarna.client.gui.tree;
 
 import fr.factionbedrock.incarna.client.gui.LevelGauges;
+import fr.factionbedrock.incarna.client.gui.power.PowerTexts;
+import fr.factionbedrock.incarna.power.composed.ComposedPower;
 import fr.factionbedrock.incarna.tree.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -141,7 +143,14 @@ public class PlayerTreePanel extends SidePanel<PlayerTreeScreen>
         MutableComponent text = Component.empty();
         if (mutation.getMaxRank() > 1) {addParagraph(text, PlayerTreeScreen.text("player.rank", progress.getRank(mutation.id()), mutation.getMaxRank()).withStyle(ChatFormatting.GRAY));}
         for (String power : mutation.powers()) {addParagraph(text, getPowerName(power).append("\n").append(getPowerDescription(power).withStyle(ChatFormatting.GRAY)));}
-        if (mutation.powers().isEmpty()) {addParagraph(text, PlayerTreeScreen.text("player.no_power").withStyle(ChatFormatting.GRAY));}
+        PowerTexts texts = new PowerTexts(tree, 3);
+        List<ComposedPower> composedPowers = tree.getWorkingPowers(mutation);
+        for (ComposedPower power : composedPowers)
+        {
+            MutableComponent description = power.text().isEmpty() ? Component.empty().append(texts.getWhen(power)).append("\n→ ").append(texts.getThen(power)) : Component.literal(power.text());
+            addParagraph(text, Component.literal(power.name().isEmpty() ? "" : power.name() + "\n").append(description.withStyle(ChatFormatting.GRAY)));
+        }
+        if (mutation.powers().isEmpty() && composedPowers.isEmpty()) {addParagraph(text, PlayerTreeScreen.text("player.no_power").withStyle(ChatFormatting.GRAY));}
         return text;
     }
 

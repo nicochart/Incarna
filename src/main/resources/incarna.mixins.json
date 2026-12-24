@@ -14,7 +14,14 @@
 		"ClearStatusEffectsMixin",
 		"ProjectileEntityHitOrDeflectMixin",
 		"LivingEntityDamageMixin",
-		"LivingEntityDeathMixin"
+		"LivingEntityDeathMixin",
+		"MobEffectInstanceAccessor",
+		"BlockItemPlaceMixin",
+		"ItemConsumeMixin",
+		"PlayerJumpMixin",
+		"PlayerLandMixin",
+		"PlayerUseOnBlockMixin",
+		"PlayerUseOnEntityMixin"
 	],
 	"client": [
 		"OverridePlayerSkinMixin"

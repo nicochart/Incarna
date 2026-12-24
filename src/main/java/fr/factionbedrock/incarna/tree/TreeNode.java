@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 //A box of the tree : a starting point, or a group of mutations. color is only used by starting points, singleChoice and mutations only by groups
 public record TreeNode(int id, boolean isStart, String name, Identifier icon, int x, int y, DyeColor color, boolean singleChoice, List<Mutation> mutations)
@@ -54,5 +55,11 @@ public record TreeNode(int id, boolean isStart, String name, Identifier icon, in
     public TreeNode withoutMutation(int mutationId)
     {
         return this.withMutations(mutations.stream().filter(mutation -> mutation.id() != mutationId).toList());
+    }
+
+    //powerIds : the composed powers that still exist
+    public TreeNode withoutMissingPowers(Set<Integer> powerIds)
+    {
+        return this.withMutations(mutations.stream().map(mutation -> mutation.withComposedPowers(mutation.composedPowers().stream().filter(powerIds::contains).toList())).toList());
     }
 }

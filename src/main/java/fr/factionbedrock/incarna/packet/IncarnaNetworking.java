@@ -9,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 public class IncarnaNetworking
 {
-    private static final int MAX_TREE_SIZE = 1000000; //bytes. A mutation is around 150 bytes
+    public static final int MAX_TREE_SIZE = 4000000; //bytes. A mutation is around 150 bytes, a composed power around 400
 
     public static void registerData()
     {
@@ -19,6 +19,7 @@ public class IncarnaNetworking
         PayloadTypeRegistry.clientboundPlay().register(IncarnaS2CSynchData.ID, IncarnaS2CSynchData.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MutationChoiceC2SData.ID, MutationChoiceC2SData.CODEC);
         PayloadTypeRegistry.clientboundPlay().registerLarge(MutationTreeS2CData.ID, MutationTreeS2CData.CODEC, MAX_TREE_SIZE);
+        PayloadTypeRegistry.clientboundPlay().registerLarge(FunctionListS2CData.ID, FunctionListS2CData.CODEC, MAX_TREE_SIZE);
         PayloadTypeRegistry.serverboundPlay().registerLarge(MutationTreeC2SData.ID, MutationTreeC2SData.CODEC, MAX_TREE_SIZE);
     }
 
@@ -35,6 +36,7 @@ public class IncarnaNetworking
             {
                 if (payload.name().equals("gain_level")) {PlayerHelper.givePlayerLevel(player);}
                 else if (payload.name().equals("restart")) {PlayerHelper.resetPlayerProgress(player);}
+                else if (payload.name().equals("list_functions")) {ServerPlayNetworking.send(player, FunctionListS2CData.create(context.server()));}
             }
         });
 

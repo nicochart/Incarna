@@ -2,10 +2,13 @@ package fr.factionbedrock.incarna.client.gui.tree;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.factionbedrock.incarna.Incarna;
+import fr.factionbedrock.incarna.client.gui.power.EditorSubScreen;
+import fr.factionbedrock.incarna.client.gui.power.PowerListScreen;
+import fr.factionbedrock.incarna.client.gui.power.PowerScreen;
 import fr.factionbedrock.incarna.packet.MutationTreeC2SData;
+import fr.factionbedrock.incarna.power.composed.ComposedPower;
 import fr.factionbedrock.incarna.tree.*;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -21,7 +24,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -32,6 +34,8 @@ public class MutationTreeScreen extends TreeScreen
 {
     public enum Tool {NONE, ADD_START, ADD_GROUP, ADD_PATH, CUT_PATHS}
     private enum Drag {NONE, VIEW, BOX, PATH, MUTATION}
+
+    private static final int WIDTH_FOR_ALL_TEXTS = 390; //of the toolbar
 
     //a new starting point takes the first one that isn't used yet
     private static final List<DyeColor> START_COLORS = List.of(DyeColor.LIME, DyeColor.ORANGE, DyeColor.PURPLE, DyeColor.LIGHT_BLUE, DyeColor.YELLOW, DyeColor.RED, DyeColor.PINK, DyeColor.CYAN);
@@ -92,6 +96,7 @@ public class MutationTreeScreen extends TreeScreen
         x = this.addToolButton(x, "add_start", Tool.ADD_START);
         x = this.addToolButton(x, "add_group", Tool.ADD_GROUP);
         x = this.addToolButton(x, "add_path", Tool.ADD_PATH);
+        x = this.addPowersButton(x);
         this.undoButton = this.addIconButton(x, "undo", "←", this::undo);
         this.redoButton = this.addIconButton(x + ICON_BUTTON_WIDTH, "redo", "→", this::redo);
         this.addIconButton(x + 2 * ICON_BUTTON_WIDTH, "show_everything", "◎", canvas::showEverything);
@@ -104,22 +109,27 @@ public class MutationTreeScreen extends TreeScreen
 
     private int addToolButton(int x, String name, Tool tool)
     {
-        int buttonWidth = this.font.width(text(name)) + 10;
+        int buttonWidth = this.font.width(text(name)) + (this.width < WIDTH_FOR_ALL_TEXTS ? 4 : 10);
         Button toolButton = this.addRenderableWidget(Button.builder(text(name), button -> this.toggleTool(tool)).bounds(x, 2, buttonWidth, 20).tooltip(Tooltip.create(text(name + ".tooltip"))).build());
         toolButton.setOverrideRenderHighlightedSprite(() -> toolButton.isHoveredOrFocused() || this.tool == tool);
         return x + buttonWidth + 2;
+    }
+
+    //only an icon in a small window
+    private int addPowersButton(int x)
+    {
+        boolean isSmall = this.width < WIDTH_FOR_ALL_TEXTS;
+        Component name = isSmall ? Component.literal("⚡") : Component.literal("⚡ ").append(text("powers"));
+        int buttonWidth = isSmall ? ICON_BUTTON_WIDTH : this.font.width(name) + 10;
+        this.addRenderableWidget(Button.builder(name, button -> this.minecraft.gui.setScreen(new PowerListScreen(this))).bounds(x, 2, buttonWidth, 20).tooltip(Tooltip.create(text("powers.tooltip"))).build());
+        return x + buttonWidth + (isSmall ? 0 : 2);
     }
 
     @Override protected void refresh()
     {
         if (checker.getTree() != this.getTree()) {this.onTreeChanged();}
         super.refresh();
-        if (focusNameField && panel.getNameField() != null)
-        {
-            this.setInitialFocus(panel.getNameField());
-            panel.getNameField().moveCursorToEnd(false);
-            panel.getNameField().setHighlightPos(0);
-        }
+        if (focusNameField && panel.getNameField() != null) {this.focusText(panel.getNameField());}
         this.focusNameField = false;
     }
 
@@ -156,6 +166,8 @@ public class MutationTreeScreen extends TreeScreen
     }
 
     public void changeLevels(UnaryOperator<LevelSettings> change, String action) {this.change(this.getTree().withLevels(change.apply(this.getTree().levels())), action);}
+    public void changeComposedPower(ComposedPower newPower, String action) {this.change(this.getTree().withComposedPower(newPower), action);}
+    public void deleteComposedPower(int id) {this.change(this.getTree().withoutComposedPower(id), "");}
 
     private TreeNode createNode(boolean isStart, double mouseX, double mouseY)
     {
@@ -217,13 +229,17 @@ public class MutationTreeScreen extends TreeScreen
         this.select(0);
     }
 
-    private void undo()
+    public boolean canUndo() {return history.canUndo();}
+    public boolean canRedo() {return history.canRedo();}
+    public void endAction() {history.endAction();}
+
+    public void undo()
     {
         history.undo();
         this.onUndoOrRedo();
     }
 
-    private void redo()
+    public void redo()
     {
         history.redo();
         this.onUndoOrRedo();
@@ -237,6 +253,7 @@ public class MutationTreeScreen extends TreeScreen
     }
 
     public void pickIcon(Consumer<Identifier> onPick) {this.minecraft.gui.setScreen(new ItemPickerScreen(this, onPick));}
+    public void composePower(int id) {this.minecraft.gui.setScreen(new PowerScreen(this, this, id));} //id : 0 for a new one
 
     // ----- selection and tools -----
 
@@ -371,7 +388,12 @@ public class MutationTreeScreen extends TreeScreen
         if (finishedDrag == Drag.VIEW && !hasMoved) {this.onClickReleased(event);}
         if (finishedDrag == Drag.MUTATION && hasMoved) {this.moveMutation(selectedId, event.x(), event.y());}
         if (finishedDrag == Drag.PATH) {this.onNewPathReleased(event.x(), event.y(), hasMoved);}
-        return super.mouseReleased(event);
+        boolean isUsed = super.mouseReleased(event);
+
+        //something that was found has been ticked : another search can begin
+        EditBox searchField = panel.getSearchField();
+        if (this.getFocused() instanceof RowList && searchField != null && !searchField.getValue().isEmpty()) {this.focusText(searchField);}
+        return isUsed;
     }
 
     //click without moving the view : a left click on nothing unselects, a right click leaves the tool
@@ -439,8 +461,8 @@ public class MutationTreeScreen extends TreeScreen
         canvas.drawNodes(graphics, shownId, target);
         if (canvas.contains(mouseX, mouseY)) {this.drawTool(graphics, mouseX, mouseY);}
 
-        undoButton.active = history.canUndo();
-        redoButton.active = history.canRedo();
+        undoButton.active = this.canUndo();
+        redoButton.active = this.canRedo();
         saveButton.active = this.hasUnsavedChanges();
         saveButton.setMessage(text(saveButton.active ? "save" : "saved"));
     }
@@ -487,7 +509,7 @@ public class MutationTreeScreen extends TreeScreen
 
     // ----- saving -----
 
-    private boolean hasUnsavedChanges() {return !this.getTree().equals(savedTree);}
+    public boolean hasUnsavedChanges() {return !this.getTree().equals(savedTree);}
 
     @Override public void tick()
     {
@@ -505,15 +527,16 @@ public class MutationTreeScreen extends TreeScreen
         }
     }
 
-    private void save(Runnable then)
+    public void save(Runnable then)
     {
         if (!this.hasUnsavedChanges()) {return;}
         if (savedBySomeoneElse)
         {
+            Screen previousScreen = this.minecraft.gui.screen() instanceof EditorSubScreen subScreen ? subScreen : this;
             this.minecraft.gui.setScreen(new ConfirmScreen(replace ->
             {
                 this.savedBySomeoneElse = !replace;
-                this.minecraft.gui.setScreen(this);
+                this.minecraft.gui.setScreen(previousScreen);
                 if (replace) {this.save(then);}
             }, text("replace"), text("replace.question"), text("replace.confirm"), CommonComponents.GUI_CANCEL));
             return;

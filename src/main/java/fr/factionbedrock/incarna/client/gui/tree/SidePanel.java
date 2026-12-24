@@ -1,6 +1,7 @@
 package fr.factionbedrock.incarna.client.gui.tree;
 
 import fr.factionbedrock.incarna.Incarna;
+import fr.factionbedrock.incarna.client.gui.PanelScreen;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
@@ -8,8 +9,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.Nullable;
 
-//Right part of a TreeScreen : the widgets are added from top to bottom
-public abstract class SidePanel<S extends TreeScreen>
+//Right part of a PanelScreen : the widgets are added from top to bottom
+public abstract class SidePanel<S extends PanelScreen>
 {
     protected final S screen;
     protected final Font font;
