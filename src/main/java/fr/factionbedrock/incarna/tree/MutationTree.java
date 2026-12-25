@@ -6,6 +6,7 @@ import fr.factionbedrock.incarna.power.composed.ComposedPower;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
 //Never modified : the "with" methods return a modified copy.
@@ -25,38 +26,16 @@ public record MutationTree(int nextId, List<TreeNode> nodes, List<TreePath> path
             ComposedPower.LIST_CODEC.optionalFieldOf("composed_powers", List.of()).forGetter(MutationTree::composedPowers)
     ).apply(instance, MutationTree::new)).xmap(MutationTree::cleaned, tree -> tree);
 
-    @Nullable public TreeNode getNode(int id)
-    {
-        for (TreeNode node : nodes)
-        {
-            if (node.id() == id) {return node;}
-        }
-        return null;
-    }
+    @Nullable public TreeNode getNode(int id) {return find(nodes, TreeNode::id, id);}
+    @Nullable public TreePath getPath(int id) {return find(paths, TreePath::id, id);}
+    @Nullable public Mutation getMutation(int id) {return find(mutations, Mutation::id, id);}
+    @Nullable public ComposedPower getComposedPower(int id) {return find(composedPowers, ComposedPower::id, id);}
 
-    @Nullable public TreePath getPath(int id)
+    @Nullable private static <T> T find(List<T> elements, ToIntFunction<T> getId, int id)
     {
-        for (TreePath path : paths)
+        for (T element : elements)
         {
-            if (path.id() == id) {return path;}
-        }
-        return null;
-    }
-
-    @Nullable public Mutation getMutation(int id)
-    {
-        for (Mutation mutation : mutations)
-        {
-            if (mutation.id() == id) {return mutation;}
-        }
-        return null;
-    }
-
-    @Nullable public ComposedPower getComposedPower(int id)
-    {
-        for (ComposedPower power : composedPowers)
-        {
-            if (power.id() == id) {return power;}
+            if (getId.applyAsInt(element) == id) {return element;}
         }
         return null;
     }
@@ -115,14 +94,18 @@ public record MutationTree(int nextId, List<TreeNode> nodes, List<TreePath> path
         return node != null && otherNode != null && nodeId != otherNodeId && !(node.isStart() && otherNode.isStart());
     }
 
-    //adds the node, or replaces the one with the same id
+    //for withNode, withMutation and withComposedPower : adds the element, or replaces the one with the same id
+    private static <T> List<T> addOrReplace(List<T> elements, @Nullable T previousElement, T element)
+    {
+        List<T> newElements = new ArrayList<>(elements);
+        if (previousElement == null) {newElements.add(element);}
+        else {newElements.set(newElements.indexOf(previousElement), element);}
+        return List.copyOf(newElements);
+    }
+
     public MutationTree withNode(TreeNode node)
     {
-        List<TreeNode> newNodes = new ArrayList<>(nodes);
-        TreeNode previousNode = this.getNode(node.id());
-        if (previousNode == null) {newNodes.add(node);}
-        else {newNodes.set(newNodes.indexOf(previousNode), node);}
-        return new MutationTree(Math.max(nextId, node.id() + 1), List.copyOf(newNodes), paths, cuts, levels, mutations, composedPowers);
+        return new MutationTree(Math.max(nextId, node.id() + 1), addOrReplace(nodes, this.getNode(node.id()), node), paths, cuts, levels, mutations, composedPowers);
     }
 
     public MutationTree withoutNode(int id)
@@ -152,14 +135,9 @@ public record MutationTree(int nextId, List<TreeNode> nodes, List<TreePath> path
 
     public MutationTree withLevels(LevelSettings levels) {return new MutationTree(nextId, nodes, paths, cuts, levels, mutations, composedPowers);}
 
-    //adds the mutation, or replaces the one with the same id
     public MutationTree withMutation(Mutation mutation)
     {
-        List<Mutation> newMutations = new ArrayList<>(mutations);
-        Mutation previousMutation = this.getMutation(mutation.id());
-        if (previousMutation == null) {newMutations.add(mutation);}
-        else {newMutations.set(newMutations.indexOf(previousMutation), mutation);}
-        return new MutationTree(Math.max(nextId, mutation.id() + 1), nodes, paths, cuts, levels, List.copyOf(newMutations), composedPowers);
+        return new MutationTree(Math.max(nextId, mutation.id() + 1), nodes, paths, cuts, levels, addOrReplace(mutations, this.getMutation(mutation.id()), mutation), composedPowers);
     }
 
     public MutationTree withoutMutation(int id)
@@ -167,14 +145,9 @@ public record MutationTree(int nextId, List<TreeNode> nodes, List<TreePath> path
         return new MutationTree(nextId, nodes, paths, cuts, levels, mutations.stream().filter(mutation -> mutation.id() != id).toList(), composedPowers).cleaned();
     }
 
-    //adds the power, or replaces the one with the same id
     public MutationTree withComposedPower(ComposedPower power)
     {
-        List<ComposedPower> newPowers = new ArrayList<>(composedPowers);
-        ComposedPower previousPower = this.getComposedPower(power.id());
-        if (previousPower == null) {newPowers.add(power);}
-        else {newPowers.set(newPowers.indexOf(previousPower), power);}
-        return new MutationTree(Math.max(nextId, power.id() + 1), nodes, paths, cuts, levels, mutations, List.copyOf(newPowers));
+        return new MutationTree(Math.max(nextId, power.id() + 1), nodes, paths, cuts, levels, mutations, addOrReplace(composedPowers, this.getComposedPower(power.id()), power));
     }
 
     public MutationTree withoutComposedPower(int id)

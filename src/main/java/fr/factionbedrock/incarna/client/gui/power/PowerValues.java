@@ -177,13 +177,6 @@ public class PowerValues
 
         public Value withId() {return new Value(id, name.copy().append(" (" + (id.tag() ? id.id() : getReadableId(id.id())) + ")"), icon, content);}
         public boolean contains(String word) {return searchedName.contains(word) || id.id().toString().contains(word);}
-
-        //"sugar" shows the sugar before the sugar cane
-        public int getRank(String text)
-        {
-            if (searchedName.equals(text) || id.id().getPath().equals(text)) {return 0;}
-            return searchedName.startsWith(text) || id.id().getPath().startsWith(text) ? 1 : 2;
-        }
     }
 
     private record Display<R>(Function<R, @Nullable Component> name, Function<R, ItemStack> icon)

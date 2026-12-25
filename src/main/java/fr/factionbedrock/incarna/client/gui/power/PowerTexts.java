@@ -2,7 +2,6 @@ package fr.factionbedrock.incarna.client.gui.power;
 
 import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.client.gui.SearchField;
-import fr.factionbedrock.incarna.client.gui.tree.SidePanel;
 import fr.factionbedrock.incarna.client.gui.tree.TreeCanvas;
 import fr.factionbedrock.incarna.power.composed.*;
 import fr.factionbedrock.incarna.power.composed.condition.TimeCondition;
@@ -68,11 +67,12 @@ public class PowerTexts
 
     public MutableComponent getSentence(ComposedPower power) {return Component.empty().append(this.getWhen(power)).append(" → ").append(this.getThen(power));}
 
-    //in a list. ⚠ : something must still be chosen
+    //in a list : its name if it has one, then its sentence. ⚠ : something must still be chosen
     public MutableComponent getTitle(ComposedPower power)
     {
-        MutableComponent title = power.name().isEmpty() ? this.getSentence(power) : Component.literal(power.name());
-        return Component.literal(power.isComplete() ? "" : "⚠ ").withStyle(ChatFormatting.YELLOW).append(title.withColor(POWER_COLOR));
+        MutableComponent title = Component.literal(power.isComplete() ? "" : "⚠ ").withStyle(ChatFormatting.YELLOW), sentence = this.getSentence(power);
+        if (power.name().isEmpty()) {return title.append(sentence.withColor(POWER_COLOR));}
+        return title.append(Component.literal(power.name()).withColor(POWER_COLOR)).append(Component.literal("\n").append(sentence).withStyle(ChatFormatting.GRAY));
     }
 
     //the mutations where it is ticked
@@ -91,13 +91,17 @@ public class PowerTexts
 
     // ----- mutations -----
 
+    //the powers that aren't composed in the game
+    public static MutableComponent getPowerName(String power) {return Component.translatable("power." + Incarna.MOD_ID + "." + power);}
+    public static MutableComponent getPowerDescription(String power) {return Component.translatable("power." + Incarna.MOD_ID + "." + power + ".desc");}
+
     //what the players read : the text of the creator, or what its powers do
     public MutableComponent getDescription(Mutation mutation)
     {
         if (!mutation.text().isEmpty()) {return Component.literal(mutation.text());}
 
         MutableComponent text = Component.empty();
-        for (String power : mutation.powers()) {addPower(text, mutation, SidePanel.getPowerName(power), SidePanel.getPowerDescription(power));}
+        for (String power : mutation.powers()) {addPower(text, mutation, getPowerName(power), getPowerDescription(power));}
         for (ComposedPower power : tree.getWorkingPowers(mutation)) {addPower(text, mutation, Component.literal(power.name()), this.getSentence(power));}
         return text.getSiblings().isEmpty() ? PowerScreen.text("mutation.no_power") : text;
     }

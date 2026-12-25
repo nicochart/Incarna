@@ -26,12 +26,15 @@ public class TreeChecker
 
     private final MutationTree tree;
     private final Map<Integer, Map<Integer, List<Route>>> routes = new HashMap<>(); //starting point id -> group id -> routes between them
+    private final Map<Integer, List<TreeNode>> startsLeadingTo = new HashMap<>(); //group id -> starting points
     private final List<Warning> warnings = new ArrayList<>();
 
     public TreeChecker(MutationTree tree)
     {
         this.tree = tree;
-        for (TreeNode start : tree.getStarts()) {this.routes.put(start.id(), this.findRoutes(start));}
+        List<TreeNode> starts = tree.getStarts();
+        for (TreeNode start : starts) {this.routes.put(start.id(), this.findRoutes(start));}
+        for (TreeNode node : tree.nodes()) {this.startsLeadingTo.put(node.id(), starts.stream().filter(start -> routes.get(start.id()).containsKey(node.id())).toList());}
         this.findMissingThings();
         this.findDetours();
     }
@@ -40,10 +43,7 @@ public class TreeChecker
     public List<Warning> getWarnings() {return warnings;}
 
     //the starting points that a player can keep while taking this group
-    public List<TreeNode> getStartsLeadingTo(TreeNode group)
-    {
-        return tree.getStarts().stream().filter(start -> routes.get(start.id()).containsKey(group.id())).toList();
-    }
+    public List<TreeNode> getStartsLeadingTo(TreeNode group) {return startsLeadingTo.getOrDefault(group.id(), List.of());}
 
     //A route can't contain two paths that cut each other : each path it takes closes others.
     //Another route to the same group is only useful if it is shorter, or if it leaves open something that the previous ones close

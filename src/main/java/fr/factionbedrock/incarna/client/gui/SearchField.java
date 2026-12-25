@@ -4,12 +4,14 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 //A text field that shows its name as long as nothing is typed
 public class SearchField extends EditBox
@@ -43,6 +45,18 @@ public class SearchField extends EditBox
     //"Épée" is found with "epee"
     public static String simplify(String text) {return StringUtils.stripAccents(text).toLowerCase(Locale.ROOT).strip();}
 
-    //each word of the search must be somewhere in the text
-    public static boolean matches(String search, String text) {return Arrays.stream(simplify(search).split(" ")).allMatch(simplify(text)::contains);}
+    //each word of the search must be somewhere in the text. The text takes time to write : it is only asked for if there is a search
+    public static boolean matches(String search, Supplier<String> text)
+    {
+        if (search.isBlank()) {return true;}
+        String simpleText = simplify(text.get());
+        return Arrays.stream(simplify(search).split(" ")).allMatch(simpleText::contains);
+    }
+
+    //"sugar" shows the sugar before the sugar cane
+    public static int getRank(String search, String name, Identifier id)
+    {
+        if (name.equals(search) || id.getPath().equals(search)) {return 0;}
+        return name.startsWith(search) || id.getPath().startsWith(search) ? 1 : 2;
+    }
 }

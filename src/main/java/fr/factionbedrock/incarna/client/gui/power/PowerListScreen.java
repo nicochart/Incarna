@@ -4,9 +4,6 @@ import fr.factionbedrock.incarna.client.gui.tree.EditorListScreen;
 import fr.factionbedrock.incarna.client.gui.tree.MutationTreeScreen;
 import fr.factionbedrock.incarna.client.gui.tree.RowList;
 import fr.factionbedrock.incarna.power.composed.ComposedPower;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 
 import java.util.List;
 
@@ -22,9 +19,7 @@ public class PowerListScreen extends EditorListScreen<ComposedPower>
     @Override protected RowList.Row createRow(ComposedPower power)
     {
         PowerTexts texts = new PowerTexts(this.getTree(), 3);
-        MutableComponent text = texts.getTitle(power);
-        if (!power.name().isEmpty()) {text.append(Component.literal("\n").append(texts.getSentence(power)).withStyle(ChatFormatting.GRAY));}
-        return new RowList.Row(text, () -> this.open(new PowerScreen(treeScreen, this, power.id()))).maxLines(4).footer(texts.getUse(power).withColor(USE_COLOR)).button("✘", text("powers.delete"), () -> this.delete(power));
+        return new RowList.Row(texts.getTitle(power), () -> this.open(new PowerScreen(treeScreen, this, power.id()))).maxLines(4).footer(texts.getUse(power).withColor(USE_COLOR)).button("✘", text("powers.delete"), () -> this.delete(power));
     }
 
     private void delete(ComposedPower power)

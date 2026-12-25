@@ -99,13 +99,16 @@ public class MutationTreeScreen extends TreeScreen
         this.saveButton = this.addRenderableWidget(Button.builder(text("save"), button -> this.save(() -> {})).bounds(this.width - saveWidth - 2, 2, saveWidth, 20).tooltip(Tooltip.create(text("save.tooltip"))).build());
         this.addIconButton(playX, "play", "▶", () -> this.leave(() -> new PlayerTreeScreen(canvas, selectedId)));
 
-        int freeWidth = playX - x - 3 * ICON_BUTTON_WIDTH - 2;
-        x = this.addListButton(x, "mutations", "⚗", freeWidth - ICON_BUTTON_WIDTH - 2, () -> new MutationListScreen(this));
-        x = this.addListButton(x, "powers", "⚡", playX - x - 3 * ICON_BUTTON_WIDTH - 2, () -> new PowerListScreen(this));
+        int listsEnd = playX - 3 * ICON_BUTTON_WIDTH - 2; //three small buttons come after them
+        x = this.addListButton(x, "mutations", "⚗", listsEnd - x - ICON_BUTTON_WIDTH - 2, () -> new MutationListScreen(this));
+        x = this.addListButton(x, "powers", "⚡", listsEnd - x, () -> new PowerListScreen(this));
         this.undoButton = this.addIconButton(x, "undo", "←", this::undo);
         this.redoButton = this.addIconButton(x + ICON_BUTTON_WIDTH, "redo", "→", this::redo);
         this.addIconButton(x + 2 * ICON_BUTTON_WIDTH, "show_everything", "◎", canvas::showEverything);
+
+        TreePanel previousPanel = panel;
         this.panel = new TreePanel(this, this.width - this.getPanelWidth() + 6, TOOLBAR_HEIGHT + 6, this.getPanelWidth() - 12, this.height - 4);
+        if (previousPanel != null) {panel.keepPlaceOf(previousPanel);}
     }
 
     private int addToolButton(int x, String name, Tool tool)
@@ -133,7 +136,11 @@ public class MutationTreeScreen extends TreeScreen
         if (checker.getTree() != this.getTree()) {this.onTreeChanged();}
         super.refresh();
         if (focusNameField && panel.getNameField() != null) {this.focusText(panel.getNameField());}
-        if (focusSearchField && panel.getSearchField() != null) {this.focusText(panel.getSearchField());}
+        if (focusSearchField && panel.getSearchField() != null)
+        {
+            panel.getSearchField().setValue("");
+            this.focusText(panel.getSearchField());
+        }
         this.focusNameField = false;
         this.focusSearchField = false;
     }

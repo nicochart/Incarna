@@ -127,7 +127,7 @@ public class ValuePickerScreen extends Screen
     //the names of the functions may arrive after the screen is opened
     @Override public void tick()
     {
-        if (knownFunctions == PowerValues.functions) {return;}
+        if (setting != IncarnaPowerEffects.FUNCTION_ID || knownFunctions == PowerValues.functions) {return;}
         this.knownFunctions = PowerValues.functions;
         this.loadValues();
     }
@@ -145,7 +145,7 @@ public class ValuePickerScreen extends Screen
             return;
         }
         List<String> words = Arrays.asList(text.split(" "));
-        this.foundValues = (areGroupsShown ? groups.stream() : Stream.concat(groups.stream(), values.stream())).filter(value -> words.stream().allMatch(value::contains)).sorted(Comparator.comparingInt(value -> value.getRank(text))).toList();
+        this.foundValues = (areGroupsShown ? groups.stream() : Stream.concat(groups.stream(), values.stream())).filter(value -> words.stream().allMatch(value::contains)).sorted(Comparator.comparingInt(value -> SearchField.getRank(text, value.searchedName(), value.id().id()))).toList();
     }
 
     private void pick(Value value)

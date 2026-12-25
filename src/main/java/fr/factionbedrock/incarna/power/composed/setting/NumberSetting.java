@@ -22,7 +22,6 @@ public class NumberSetting extends PowerSetting<Double>
 
     public double getMin() {return min;}
     public double getMax() {return max;}
-    public int getDecimals() {return decimals;}
 
     @Override public Double clean(Double value) {return clean(value, min, max, decimals);}
 

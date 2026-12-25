@@ -59,9 +59,11 @@ public class MutationScreen extends EditorSubScreen
             this.search = text;
             this.fillPowerList();
         }).onEnter(this::tickFirstPower));
-        this.addRenderableWidget(Button.builder(composeText, button -> this.open(new PowerScreen(treeScreen, this, 0))).bounds(6 + listWidth - buttonWidth, y, buttonWidth, 16).tooltip(Tooltip.create(text("power.add.tooltip"))).build());
+        this.addRenderableWidget(Button.builder(composeText, button -> {searchField.setValue(""); this.open(new PowerScreen(treeScreen, this, 0));}).bounds(6 + listWidth - buttonWidth, y, buttonWidth, 16).tooltip(Tooltip.create(text("power.add.tooltip"))).build());
+        double scrollAmount = powerList == null ? 0 : powerList.scrollAmount();
         this.powerList = this.addRenderableWidget(new RowList(6, y + 20, listWidth, this.height - y - 38));
         this.fillPowerList();
+        powerList.setScrollAmount(scrollAmount);
         this.panel = new MutationPanel(this, this.width - this.getPanelWidth() + 6, y, this.getPanelWidth() - 12, this.height - 4);
     }
 
@@ -81,11 +83,11 @@ public class MutationScreen extends EditorSubScreen
         {
             for (ComposedPower power : this.getTree().composedPowers().reversed())
             {
-                if (mutation.composedPowers().contains(power.id()) == isTicked && SearchField.matches(search, PowerTexts.getSearchedText(this.getTree(), power))) {powerList.addRow(this.createRow(power));}
+                if (mutation.composedPowers().contains(power.id()) == isTicked && SearchField.matches(search, () -> PowerTexts.getSearchedText(this.getTree(), power))) {powerList.addRow(this.createRow(power));}
             }
             for (String power : IncarnaPowers.POWER_NAMES.keySet())
             {
-                if (mutation.powers().contains(power) == isTicked && SearchField.matches(search, SidePanel.getPowerName(power).getString() + " " + SidePanel.getPowerDescription(power).getString())) {powerList.addRow(this.createRow(power));}
+                if (mutation.powers().contains(power) == isTicked && SearchField.matches(search, () -> PowerTexts.getPowerName(power).getString() + " " + PowerTexts.getPowerDescription(power).getString())) {powerList.addRow(this.createRow(power));}
             }
         }
         if (powerList.children().isEmpty()) {powerList.addRow(new RowList.Row(text("power.search.nothing").withStyle(ChatFormatting.GRAY), null));}
@@ -93,18 +95,15 @@ public class MutationScreen extends EditorSubScreen
 
     private RowList.Row createRow(String power)
     {
-        MutableComponent description = SidePanel.getPowerDescription(power).withStyle(ChatFormatting.GRAY);
+        MutableComponent description = PowerTexts.getPowerDescription(power).withStyle(ChatFormatting.GRAY);
         if (IncarnaPowers.hasRanks(power)) {description.append(". ").append(text("ranks.power"));}
-        return new RowList.Row(SidePanel.getPowerName(power).append("\n").append(description), () -> this.changeMutation(mutation -> mutation.withPowers(SidePanel.toggle(mutation.powers(), power)), ""))
+        return new RowList.Row(PowerTexts.getPowerName(power).append("\n").append(description), () -> this.changeMutation(mutation -> mutation.withPowers(SidePanel.toggle(mutation.powers(), power)), ""))
                 .checkBox(() -> this.getMutation().powers().contains(power));
     }
 
     private RowList.Row createRow(ComposedPower power)
     {
-        PowerTexts texts = new PowerTexts(this.getTree(), 3);
-        MutableComponent text = texts.getTitle(power);
-        if (!power.name().isEmpty()) {text.append(Component.literal("\n").append(texts.getSentence(power)).withStyle(ChatFormatting.GRAY));}
-        return new RowList.Row(text, () -> this.changeMutation(mutation -> mutation.withComposedPowers(SidePanel.toggle(mutation.composedPowers(), power.id())), "")).maxLines(4)
+        return new RowList.Row(new PowerTexts(this.getTree(), 3).getTitle(power), () -> this.changeMutation(mutation -> mutation.withComposedPowers(SidePanel.toggle(mutation.composedPowers(), power.id())), "")).maxLines(4)
                 .checkBox(() -> this.getMutation().composedPowers().contains(power.id()))
                 .button("✎", text("power.edit"), () -> this.open(new PowerScreen(treeScreen, this, power.id())));
     }

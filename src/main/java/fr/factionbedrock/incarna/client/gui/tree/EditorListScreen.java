@@ -50,13 +50,13 @@ public abstract class EditorListScreen<T> extends EditorSubScreen
         int panelX = this.width - this.getPanelWidth() + 6, panelWidth = this.getPanelWidth() - 12;
         Component info = text(name + ".title").withStyle(ChatFormatting.BOLD).append(Component.literal("\n\n").append(text(name + ".info")).withStyle(style -> style.withBold(false).withColor(ChatFormatting.GRAY)));
         MultiLineTextWidget infoText = this.addRenderableWidget(new MultiLineTextWidget(panelX, y, info, this.font).setMaxWidth(panelWidth));
-        this.addRenderableWidget(Button.builder(text(name + ".add"), button -> this.openNew()).bounds(panelX, y + infoText.getHeight() + 8, panelWidth, 20).build());
+        this.addRenderableWidget(Button.builder(text(name + ".add"), button -> {searchField.setValue(""); this.openNew();}).bounds(panelX, y + infoText.getHeight() + 8, panelWidth, 20).build());
     }
 
     //the last one that has been created comes first
     private void fillList()
     {
-        List<T> elements = this.getElements().reversed().stream().filter(element -> SearchField.matches(search, this.getSearchedText(element))).toList();
+        List<T> elements = this.getElements().reversed().stream().filter(element -> SearchField.matches(search, () -> this.getSearchedText(element))).toList();
         list.clear();
         elements.forEach(element -> list.addRow(this.createRow(element)));
         if (elements.isEmpty()) {list.addRow(new RowList.Row(text(this.getElements().isEmpty() ? name + ".empty" : "power.search.nothing").withStyle(ChatFormatting.GRAY), null));}

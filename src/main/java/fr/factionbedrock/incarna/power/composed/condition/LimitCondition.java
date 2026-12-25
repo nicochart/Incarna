@@ -12,13 +12,8 @@ public class LimitCondition extends ConditionType
 {
     public static final ChoiceSetting LIMIT = new ChoiceSetting("limit", "max", "min");
 
-    private final NumberSetting number;
-
     public LimitCondition(ToDoubleFunction<ServerPlayer> value, NumberSetting number)
     {
         super((player, part) -> LIMIT.is(part, "max") ? value.applyAsDouble(player) <= part.get(number) : value.applyAsDouble(player) >= part.get(number), LIMIT, number);
-        this.number = number;
     }
-
-    public NumberSetting getNumber() {return number;}
 }

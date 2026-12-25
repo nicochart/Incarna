@@ -1,6 +1,5 @@
 package fr.factionbedrock.incarna.client.gui.tree;
 
-import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.client.gui.PanelScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -10,7 +9,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -79,9 +77,6 @@ public abstract class SidePanel<S extends PanelScreen>
         if (!newList.remove(element)) {newList.add(element);}
         return List.copyOf(newList);
     }
-
-    public static MutableComponent getPowerName(String power) {return Component.translatable("power."+Incarna.MOD_ID+"."+power);}
-    public static MutableComponent getPowerDescription(String power) {return Component.translatable("power."+Incarna.MOD_ID+"."+power+".desc");}
 
     private static class IconButton extends Button
     {

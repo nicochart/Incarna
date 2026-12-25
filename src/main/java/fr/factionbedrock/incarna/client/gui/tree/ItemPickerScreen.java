@@ -73,7 +73,7 @@ public class ItemPickerScreen extends Screen
     private List<SearchableItem> findItems(String text)
     {
         List<String> words = Arrays.asList(text.split(" "));
-        return items.stream().filter(item -> words.stream().allMatch(item::contains)).sorted(Comparator.comparingInt(item -> item.getRank(text))).toList();
+        return items.stream().filter(item -> words.stream().allMatch(item::contains)).sorted(Comparator.comparingInt(item -> SearchField.getRank(text, item.name(), item.id()))).toList();
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta)
@@ -104,13 +104,6 @@ public class ItemPickerScreen extends Screen
     private record SearchableItem(Identifier id, ItemStack stack, String name)
     {
         public boolean contains(String word) {return name.contains(word) || id.toString().contains(word);}
-
-        //"sugar" shows the sugar before the sugar cane
-        public int getRank(String text)
-        {
-            if (name.equals(text) || id.getPath().equals(text)) {return 0;}
-            return name.startsWith(text) || id.getPath().startsWith(text) ? 1 : 2;
-        }
     }
 
     private class ItemGrid extends AbstractScrollArea

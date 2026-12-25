@@ -233,7 +233,7 @@ public class TreeCanvas
     // ----- drawing -----
 
     //Between startDrawing and endDrawing, everything is drawn with the coordinates of the tree.
-    //Each box has its own stratum : the game compares everything it draws with the rest of the stratum, a big tree would be slow
+    //Each box and each pair of scissors has its own stratum : the game compares everything it draws with the rest of the stratum, a big tree would be slow
     public void startDrawing(GuiGraphicsExtractor graphics)
     {
         graphics.enableScissor(left, top, right, bottom);
@@ -263,7 +263,9 @@ public class TreeCanvas
         for (TreePath path : tree.paths())
         {
             PathStyle style = this.getPathStyle(path, selectedId, hovered);
-            if (style.hasScissors()) {this.drawScissors(graphics, this.getMiddle(path), style.color());}
+            if (!style.hasScissors()) {continue;}
+            graphics.nextStratum();
+            this.drawScissors(graphics, this.getMiddle(path), style.color());
         }
     }
 

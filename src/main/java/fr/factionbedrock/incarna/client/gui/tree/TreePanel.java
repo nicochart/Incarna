@@ -24,6 +24,7 @@ public class TreePanel extends SidePanel<MutationTreeScreen>
     @Nullable private MultiLineTextWidget levelsText;
     @Nullable private CycleButton<Integer> rankButton;
     private RowList mutationList;
+    private int groupId = 0; //0 if no group is selected
 
     public TreePanel(MutationTreeScreen screen, int x, int y, int width, int bottom)
     {
@@ -33,6 +34,14 @@ public class TreePanel extends SidePanel<MutationTreeScreen>
 
     @Nullable public EditBox getNameField() {return nameField;}
     @Nullable public EditBox getSearchField() {return searchField;}
+
+    //the list stays where it was when the screen is refreshed, on the way back from a mutation for example
+    public void keepPlaceOf(TreePanel previousPanel)
+    {
+        if (groupId == 0 || groupId != previousPanel.groupId) {return;}
+        searchField.setValue(previousPanel.searchField.getValue());
+        mutationList.setScrollAmount(previousPanel.mutationList.scrollAmount());
+    }
 
     private void addWidgets(MutationTree tree, int selectedId)
     {
@@ -126,6 +135,7 @@ public class TreePanel extends SidePanel<MutationTreeScreen>
 
     private void addGroupWidgets(TreeNode group)
     {
+        this.groupId = group.id();
         this.addText(MutationTreeScreen.text("group").withStyle(ChatFormatting.BOLD));
         this.nameField = this.addNameAndIcon(group.name(), group.icon(),
                 name -> screen.changeNode(group.id(), node -> node.withName(name), "name"),
@@ -140,21 +150,21 @@ public class TreePanel extends SidePanel<MutationTreeScreen>
 
         this.rankButton = screen.addRenderableWidget(CycleButton.<Integer>builder(ranks -> Component.literal("" + ranks), group.ranks()).withValues(IntStream.rangeClosed(1, TreeNode.MAX_RANKS).boxed().toList())
                 .create(x, y, width, 20, MutationTreeScreen.text("ranks"), (button, ranks) -> screen.changeNode(group.id(), node -> node.withRanks(ranks), "")));
-        this.updateRankButton(group.id());
+        this.updateRankButton();
         this.y += 24;
 
         Component createText = MutationTreeScreen.text("mutation.add");
         int buttonWidth = font.width(createText) + 10;
-        this.searchField = screen.addRenderableWidget(new SearchField(font, x, y, width - buttonWidth - 2, 16, MutationTreeScreen.text("power.search"), "", search -> this.fillMutationList(group.id(), search)).onEnter(this::tickFirstMutation));
-        screen.addRenderableWidget(Button.builder(createText, button -> screen.openMutation(0)).bounds(x + width - buttonWidth, y, buttonWidth, 16).tooltip(Tooltip.create(MutationTreeScreen.text("mutation.add.tooltip"))).build());
+        this.searchField = screen.addRenderableWidget(new SearchField(font, x, y, width - buttonWidth - 2, 16, MutationTreeScreen.text("power.search"), "", this::fillMutationList).onEnter(this::tickFirstMutation));
+        screen.addRenderableWidget(Button.builder(createText, button -> {searchField.setValue(""); screen.openMutation(0);}).bounds(x + width - buttonWidth, y, buttonWidth, 16).tooltip(Tooltip.create(MutationTreeScreen.text("mutation.add.tooltip"))).build());
         this.y += 20;
         this.addDeleteButton();
         this.mutationList = this.addList(bottom - 24);
-        this.fillMutationList(group.id(), "");
+        this.fillMutationList("");
     }
 
     //the ticked ones first, then the other ones, beginning with the last one
-    private void fillMutationList(int groupId, String search)
+    private void fillMutationList(String search)
     {
         MutationTree tree = screen.getTree();
         mutationList.clear();
@@ -162,25 +172,25 @@ public class TreePanel extends SidePanel<MutationTreeScreen>
         {
             for (Mutation mutation : tree.mutations().reversed())
             {
-                if (tree.getNode(groupId).mutations().contains(mutation.id()) == isTicked && SearchField.matches(search, PowerTexts.getSearchedText(tree, mutation))) {mutationList.addRow(this.createRow(groupId, mutation));}
+                if (tree.getNode(groupId).mutations().contains(mutation.id()) == isTicked && SearchField.matches(search, () -> PowerTexts.getSearchedText(tree, mutation))) {mutationList.addRow(this.createRow(mutation));}
             }
         }
         if (mutationList.children().isEmpty()) {mutationList.addRow(new RowList.Row(MutationTreeScreen.text(tree.mutations().isEmpty() ? "mutations.empty" : "power.search.nothing").withStyle(ChatFormatting.GRAY), null));}
     }
 
-    private RowList.Row createRow(int groupId, Mutation mutation)
+    private RowList.Row createRow(Mutation mutation)
     {
         MutableComponent description = new PowerTexts(screen.getTree(), 2).getDescription(mutation).withStyle(ChatFormatting.GRAY);
-        return new RowList.Row(Component.literal(mutation.name()), () -> this.toggleMutation(groupId, mutation.id())).icon(TreeCanvas.getIcon(mutation.icon()), TreeCanvas.getColor(mutation)).target(mutation.id())
+        return new RowList.Row(Component.literal(mutation.name()), () -> this.toggleMutation(mutation.id())).icon(TreeCanvas.getIcon(mutation.icon()), TreeCanvas.getColor(mutation)).target(mutation.id())
                 .checkBox(() -> screen.getTree().getNode(groupId) != null && screen.getTree().getNode(groupId).mutations().contains(mutation.id()))
                 .maxLines(2).footer(description).maxFooterLines(1).tooltip(description)
                 .button("✎", MutationTreeScreen.text("mutation.edit"), () -> screen.openMutation(mutation.id()));
     }
 
-    private void toggleMutation(int groupId, int mutationId)
+    private void toggleMutation(int mutationId)
     {
         screen.changeNode(groupId, group -> group.withMutations(toggle(group.mutations(), mutationId)), "");
-        this.updateRankButton(groupId);
+        this.updateRankButton();
     }
 
     private void tickFirstMutation()
@@ -189,7 +199,7 @@ public class TreePanel extends SidePanel<MutationTreeScreen>
     }
 
     //ranks are only for the powers that can get stronger
-    private void updateRankButton(int groupId)
+    private void updateRankButton()
     {
         rankButton.active = screen.getTree().canHaveRanks(screen.getTree().getNode(groupId));
         rankButton.setTooltip(Tooltip.create(MutationTreeScreen.text(rankButton.active ? "ranks.tooltip" : "ranks.useless")));
