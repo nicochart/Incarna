@@ -49,7 +49,7 @@ public class IncarnaPowers
 
     public static boolean hasRanks(String name) {return POWER_NAMES.containsKey(name) && POWER_NAMES.get(name).hasRanks();}
 
-    //level of a power : the rank of the mutation it comes from, from 1 to 3
+    //level of a power : the rank of the group it comes from, from 1 to 3
     public static int levelScaler_1_3(int level)
     {
         return levelScaler_0_2(level) + 1;

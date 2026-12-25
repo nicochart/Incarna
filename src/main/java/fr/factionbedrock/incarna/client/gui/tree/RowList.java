@@ -28,6 +28,8 @@ public class RowList extends ObjectSelectionList<RowList.Row>
     private static final int BORDER_COLOR = 0xFF3B414D;
     private static final int BUTTON_WIDTH = 12;
 
+    private boolean hasFrame = true;
+
     public RowList(int x, int y, int width, int height)
     {
         super(Minecraft.getInstance(), width, height, y, 12);
@@ -36,15 +38,21 @@ public class RowList extends ObjectSelectionList<RowList.Row>
 
     public void addRow(Row row)
     {
-        int textWidth = this.getRowWidth() - row.getTextX() - (row.buttonIcon == null ? 2 : BUTTON_WIDTH + 2);
-        row.lines = new ArrayList<>(minecraft.font.split(row.text, textWidth));
-        if (row.lines.size() > row.maxLines)
-        {
-            row.lines = new ArrayList<>(row.lines.subList(0, row.maxLines));
-            row.lines.add(FormattedCharSequence.composite(row.lines.removeLast(), FormattedCharSequence.forward("…", Style.EMPTY)));
-        }
-        if (row.footer != null) {row.lines.addAll(minecraft.font.split(row.footer, textWidth));}
-        this.addEntry(row, Math.max(row.icon == null ? 13 : 18, row.lines.size() * 9 + 4));
+        int textWidth = this.getRowWidth() - row.getTextX() - 2;
+        row.lines = new ArrayList<>(split(row.text, row.buttonIcon == null ? textWidth : textWidth - BUTTON_WIDTH, row.maxLines));
+        if (row.footer != null) {row.lines.addAll(split(row.footer, textWidth, row.maxFooterLines));}
+        this.addEntry(row, Math.max(row.icon == null ? 13 : row.frameColor == 0 ? 18 : 21, row.lines.size() * 9 + 4));
+    }
+
+    private static List<FormattedCharSequence> split(Component text, int width, int maxLines)
+    {
+        List<FormattedCharSequence> lines = Minecraft.getInstance().font.split(text, width);
+        if (lines.size() <= maxLines) {return lines;}
+        List<FormattedCharSequence> firstLines = new ArrayList<>(lines.subList(0, maxLines));
+        Style[] lastStyle = {Style.EMPTY}; //the "…" looks like the last letter
+        firstLines.getLast().accept((index, style, letter) -> {lastStyle[0] = style; return true;});
+        firstLines.add(FormattedCharSequence.composite(firstLines.removeLast(), FormattedCharSequence.forward("…", lastStyle[0])));
+        return firstLines;
     }
 
     public void clear()
@@ -61,6 +69,8 @@ public class RowList extends ObjectSelectionList<RowList.Row>
         return firstRow != null;
     }
 
+    public RowList withoutFrame() {this.hasFrame = false; return this;}
+
     //no empty space under the last row
     public void fitRows() {this.setHeight(Math.min(this.getHeight(), this.contentHeight()));}
 
@@ -75,6 +85,7 @@ public class RowList extends ObjectSelectionList<RowList.Row>
 
     @Override protected void extractListBackground(GuiGraphicsExtractor graphics)
     {
+        if (!hasFrame) {return;}
         graphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), BACKGROUND_COLOR);
         graphics.outline(this.getX(), this.getY(), this.getWidth(), this.getHeight(), BORDER_COLOR);
     }
@@ -87,9 +98,10 @@ public class RowList extends ObjectSelectionList<RowList.Row>
         private final Component text;
         @Nullable private final Runnable onClick;
         private List<FormattedCharSequence> lines = List.of();
-        private int targetId = 0, maxLines = Integer.MAX_VALUE;
+        private int targetId = 0, maxLines = Integer.MAX_VALUE, maxFooterLines = Integer.MAX_VALUE;
         @Nullable private Component tooltip, footer;
         @Nullable private ItemStack icon;
+        private int frameColor = 0; //0 if the icon has no frame
         @Nullable private BooleanSupplier checked;
         @Nullable private String buttonIcon;
         private Component buttonTooltip;
@@ -105,8 +117,10 @@ public class RowList extends ObjectSelectionList<RowList.Row>
         public Row target(int targetId) {this.targetId = targetId; return this;}
         public Row tooltip(Component tooltip) {this.tooltip = tooltip; return this;}
         public Row maxLines(int maxLines) {this.maxLines = maxLines; return this;}
-        public Row footer(Component footer) {this.footer = footer; return this;} //under the text, and never cut
+        public Row footer(Component footer) {this.footer = footer; return this;} //under the text
+        public Row maxFooterLines(int maxFooterLines) {this.maxFooterLines = maxFooterLines; return this;}
         public Row icon(ItemStack icon) {this.icon = icon; return this;}
+        public Row icon(ItemStack icon, int frameColor) {this.frameColor = frameColor; return this.icon(icon);}
         public Row checkBox(BooleanSupplier checked) {this.checked = checked; return this;}
 
         //at the top right of the row
@@ -118,7 +132,8 @@ public class RowList extends ObjectSelectionList<RowList.Row>
             return this;
         }
 
-        private int getTextX() {return icon != null ? 21 : checked != null ? 14 : 3;}
+        private int getIconX() {return checked == null ? 2 : 13;}
+        private int getTextX() {return this.getIconX() + (icon == null ? 1 : frameColor == 0 ? 19 : 21);}
         private boolean isOverButton(double mouseX, double mouseY) {return buttonIcon != null && mouseX >= this.getX() + this.getWidth() - BUTTON_WIDTH && mouseY < this.getY() + 13;}
 
         @Override public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta)
@@ -137,12 +152,13 @@ public class RowList extends ObjectSelectionList<RowList.Row>
             }
 
             if (buttonIcon != null) {graphics.text(font, buttonIcon, this.getX() + this.getWidth() - BUTTON_WIDTH + 2, this.getY() + 3, isButtonHovered ? 0xFFFFE27A : 0xFF97A1B3, false);}
-            if (icon != null) {graphics.fakeItem(icon, this.getX() + 2, this.getY() + 1);}
+            if (icon != null && frameColor == 0) {graphics.fakeItem(icon, this.getX() + this.getIconX(), this.getY() + 1);}
+            if (icon != null && frameColor != 0) {TreeCanvas.drawFramedIcon(graphics, icon, this.getX() + this.getIconX(), this.getY() + 1, frameColor);}
             if (checked != null)
             {
-                int color = checked.getAsBoolean() ? CHECKED_COLOR : 0xFF667083;
-                graphics.outline(this.getX() + 2, this.getY() + 2, 9, 9, color);
-                if (checked.getAsBoolean()) {graphics.fill(this.getX() + 4, this.getY() + 4, this.getX() + 9, this.getY() + 9, color);}
+                int color = checked.getAsBoolean() ? CHECKED_COLOR : 0xFF667083, boxY = this.getY() + (icon == null ? 2 : 6);
+                graphics.outline(this.getX() + 2, boxY, 9, 9, color);
+                if (checked.getAsBoolean()) {graphics.fill(this.getX() + 4, boxY + 2, this.getX() + 9, boxY + 7, color);}
             }
 
             int textY = this.getY() + (this.getHeight() - lines.size() * 9) / 2 + 1;

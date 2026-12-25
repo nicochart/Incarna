@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import fr.factionbedrock.incarna.client.gui.PanelScreen;
 import fr.factionbedrock.incarna.client.gui.power.PowerTexts;
 import fr.factionbedrock.incarna.client.registry.IncarnaKeyBinds;
-import fr.factionbedrock.incarna.power.composed.ComposedPower;
 import fr.factionbedrock.incarna.tree.*;
 import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.minecraft.ChatFormatting;
@@ -60,7 +59,7 @@ public abstract class TreeScreen extends PanelScreen
     public void show(int id)
     {
         TreePath path = this.getTree().getPath(id);
-        TreeNode node = path == null ? this.getTree().getNodeWith(id) : this.getTree().getNode(path.from()), otherNode = path == null ? node : this.getTree().getNode(path.to());
+        TreeNode node = path == null ? this.getTree().getNode(id) : this.getTree().getNode(path.from()), otherNode = path == null ? node : this.getTree().getNode(path.to());
         if (node != null && !(canvas.isVisible(node) && canvas.isVisible(otherNode))) {canvas.centerOn((node.x() + otherNode.x()) / 2.0D, (node.y() + otherNode.y()) / 2.0D);}
         this.select(id);
     }
@@ -98,10 +97,9 @@ public abstract class TreeScreen extends PanelScreen
         List<Component> lines = new ArrayList<>();
         if (target.type() == TreeCanvas.TargetType.MUTATION)
         {
-            Mutation mutation = this.getTree().getMutation(target.id());
-            lines.add(Component.literal(mutation.name()));
-            for (String power : mutation.powers()) {lines.add(SidePanel.getPowerName(power).append(" – ").append(SidePanel.getPowerDescription(power)).withStyle(ChatFormatting.GRAY));}
-            for (ComposedPower power : this.getTree().getWorkingPowers(mutation)) {lines.add(new PowerTexts(this.getTree(), 2).getNameAndDescription(power).withStyle(ChatFormatting.GRAY));}
+            Mutation mutation = this.getTree().getMutation(target.mutationId());
+            lines.add(Component.literal(mutation.name()).withColor(TreeCanvas.getColor(mutation)));
+            lines.add(new PowerTexts(this.getTree(), 2).getDescription(mutation).withStyle(ChatFormatting.GRAY));
         }
         if (target.type() == TreeCanvas.TargetType.PATH && this.getTree().hasCuts(target.id()))
         {
@@ -114,11 +112,12 @@ public abstract class TreeScreen extends PanelScreen
         return lines;
     }
 
-    //what is under the mouse, on the tree or in the list of the panel
+    //what is under the mouse, on the tree or in the list of the panel. A mutation of the list is shown in all its groups
     protected TreeCanvas.Target getTarget(int mouseX, int mouseY)
     {
         int rowTargetId = this.getPanel().getHoveredTargetId();
-        return rowTargetId != 0 ? new TreeCanvas.Target(TreeCanvas.TargetType.NODE, rowTargetId) : canvas.getTarget(mouseX, mouseY);
+        if (rowTargetId == 0) {return canvas.getTarget(mouseX, mouseY);}
+        return this.getTree().getMutation(rowTargetId) == null ? new TreeCanvas.Target(TreeCanvas.TargetType.NODE, rowTargetId, 0) : new TreeCanvas.Target(TreeCanvas.TargetType.MUTATION, 0, rowTargetId);
     }
 
     @Override protected void drawContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY)
@@ -139,7 +138,7 @@ public abstract class TreeScreen extends PanelScreen
     private void drawHint(GuiGraphicsExtractor graphics, Component hint)
     {
         boolean isEmpty = this.getTree().nodes().isEmpty();
-        int treeWidth = this.width - PANEL_WIDTH;
+        int treeWidth = this.width - this.getPanelWidth();
         List<FormattedCharSequence> lines = this.font.split(hint, isEmpty ? Math.min(180, treeWidth - 8) : treeWidth - 8);
         int y = isEmpty ? this.height / 2 - 10 : this.height - 10 * lines.size();
         if (!isEmpty) {graphics.fill(0, y - 3, lines.stream().mapToInt(this.font::width).max().orElse(0) + 8, this.height, BAR_COLOR);}

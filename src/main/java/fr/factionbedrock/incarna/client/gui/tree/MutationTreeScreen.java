@@ -1,14 +1,12 @@
 package fr.factionbedrock.incarna.client.gui.tree;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import fr.factionbedrock.incarna.Incarna;
-import fr.factionbedrock.incarna.client.gui.power.EditorSubScreen;
 import fr.factionbedrock.incarna.client.gui.power.PowerListScreen;
-import fr.factionbedrock.incarna.client.gui.power.PowerScreen;
 import fr.factionbedrock.incarna.packet.MutationTreeC2SData;
 import fr.factionbedrock.incarna.power.composed.ComposedPower;
 import fr.factionbedrock.incarna.tree.*;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -25,7 +23,6 @@ import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
@@ -35,7 +32,7 @@ public class MutationTreeScreen extends TreeScreen
     public enum Tool {NONE, ADD_START, ADD_GROUP, ADD_PATH, CUT_PATHS}
     private enum Drag {NONE, VIEW, BOX, PATH, MUTATION}
 
-    private static final int WIDTH_FOR_ALL_TEXTS = 390; //of the toolbar
+    private static final int WIDTH_FOR_LARGE_BUTTONS = 390; //in the toolbar
 
     //a new starting point takes the first one that isn't used yet
     private static final List<DyeColor> START_COLORS = List.of(DyeColor.LIME, DyeColor.ORANGE, DyeColor.PURPLE, DyeColor.LIGHT_BLUE, DyeColor.YELLOW, DyeColor.RED, DyeColor.PINK, DyeColor.CYAN);
@@ -51,7 +48,8 @@ public class MutationTreeScreen extends TreeScreen
 
     private TreePanel panel;
     private Button undoButton, redoButton, saveButton;
-    private boolean focusNameField = false;
+    private int selectedMutationId = 0; //in the selected group
+    private boolean focusNameField = false, focusSearchField = false;
 
     private Tool tool = Tool.NONE;
     private Drag drag = Drag.NONE;
@@ -71,7 +69,7 @@ public class MutationTreeScreen extends TreeScreen
     {
         this();
         canvas.copyView(previousCanvas);
-        this.select(this.getTree().getNodeWith(selectedId) == null ? 0 : selectedId);
+        this.select(this.getTree().getNode(selectedId) == null ? 0 : selectedId);
     }
 
     //nothing is kept from the previous world
@@ -90,39 +88,44 @@ public class MutationTreeScreen extends TreeScreen
 
     @Override protected void init()
     {
-        canvas.setArea(0, TOOLBAR_HEIGHT, this.width - PANEL_WIDTH, this.height);
+        canvas.setArea(0, TOOLBAR_HEIGHT, this.width - this.getPanelWidth(), this.height);
 
         int x = 2;
         x = this.addToolButton(x, "add_start", Tool.ADD_START);
         x = this.addToolButton(x, "add_group", Tool.ADD_GROUP);
         x = this.addToolButton(x, "add_path", Tool.ADD_PATH);
-        x = this.addPowersButton(x);
+
+        int saveWidth = Math.max(this.font.width(text("save")), this.font.width(text("saved"))) + 10, playX = this.width - saveWidth - ICON_BUTTON_WIDTH - 3;
+        this.saveButton = this.addRenderableWidget(Button.builder(text("save"), button -> this.save(() -> {})).bounds(this.width - saveWidth - 2, 2, saveWidth, 20).tooltip(Tooltip.create(text("save.tooltip"))).build());
+        this.addIconButton(playX, "play", "▶", () -> this.leave(() -> new PlayerTreeScreen(canvas, selectedId)));
+
+        int freeWidth = playX - x - 3 * ICON_BUTTON_WIDTH - 2;
+        x = this.addListButton(x, "mutations", "⚗", freeWidth - ICON_BUTTON_WIDTH - 2, () -> new MutationListScreen(this));
+        x = this.addListButton(x, "powers", "⚡", playX - x - 3 * ICON_BUTTON_WIDTH - 2, () -> new PowerListScreen(this));
         this.undoButton = this.addIconButton(x, "undo", "←", this::undo);
         this.redoButton = this.addIconButton(x + ICON_BUTTON_WIDTH, "redo", "→", this::redo);
         this.addIconButton(x + 2 * ICON_BUTTON_WIDTH, "show_everything", "◎", canvas::showEverything);
-
-        int saveWidth = Math.max(this.font.width(text("save")), this.font.width(text("saved"))) + 10;
-        this.saveButton = this.addRenderableWidget(Button.builder(text("save"), button -> this.save(() -> {})).bounds(this.width - saveWidth - 2, 2, saveWidth, 20).tooltip(Tooltip.create(text("save.tooltip"))).build());
-        this.addIconButton(this.width - saveWidth - ICON_BUTTON_WIDTH - 3, "play", "▶", () -> this.leave(() -> new PlayerTreeScreen(canvas, selectedId)));
-        this.panel = new TreePanel(this, this.width - PANEL_WIDTH + 6, TOOLBAR_HEIGHT + 6, PANEL_WIDTH - 12, this.height - 4);
+        this.panel = new TreePanel(this, this.width - this.getPanelWidth() + 6, TOOLBAR_HEIGHT + 6, this.getPanelWidth() - 12, this.height - 4);
     }
 
     private int addToolButton(int x, String name, Tool tool)
     {
-        int buttonWidth = this.font.width(text(name)) + (this.width < WIDTH_FOR_ALL_TEXTS ? 4 : 10);
-        Button toolButton = this.addRenderableWidget(Button.builder(text(name), button -> this.toggleTool(tool)).bounds(x, 2, buttonWidth, 20).tooltip(Tooltip.create(text(name + ".tooltip"))).build());
+        boolean isSmall = this.width < WIDTH_FOR_LARGE_BUTTONS;
+        Component fullName = isSmall ? text(name) : Component.literal("+ ").append(text(name));
+        int buttonWidth = this.font.width(fullName) + (isSmall ? 4 : 10);
+        Button toolButton = this.addRenderableWidget(Button.builder(fullName, button -> this.toggleTool(tool)).bounds(x, 2, buttonWidth, 20).tooltip(Tooltip.create(text(name + ".tooltip"))).build());
         toolButton.setOverrideRenderHighlightedSprite(() -> toolButton.isHoveredOrFocused() || this.tool == tool);
         return x + buttonWidth + 2;
     }
 
-    //only an icon in a small window
-    private int addPowersButton(int x)
+    //only an icon if there is not enough room for its name
+    private int addListButton(int x, String name, String icon, int maxWidth, Supplier<Screen> screen)
     {
-        boolean isSmall = this.width < WIDTH_FOR_ALL_TEXTS;
-        Component name = isSmall ? Component.literal("⚡") : Component.literal("⚡ ").append(text("powers"));
-        int buttonWidth = isSmall ? ICON_BUTTON_WIDTH : this.font.width(name) + 10;
-        this.addRenderableWidget(Button.builder(name, button -> this.minecraft.gui.setScreen(new PowerListScreen(this))).bounds(x, 2, buttonWidth, 20).tooltip(Tooltip.create(text("powers.tooltip"))).build());
-        return x + buttonWidth + (isSmall ? 0 : 2);
+        Component fullName = Component.literal(icon + " ").append(text(name));
+        boolean isSmall = this.font.width(fullName) + 10 > maxWidth;
+        int buttonWidth = isSmall ? ICON_BUTTON_WIDTH : this.font.width(fullName) + 10;
+        this.addRenderableWidget(Button.builder(isSmall ? Component.literal(icon) : fullName, button -> this.minecraft.gui.setScreen(screen.get())).bounds(x, 2, buttonWidth, 20).tooltip(Tooltip.create(text(name + ".tooltip"))).build());
+        return x + buttonWidth + 2;
     }
 
     @Override protected void refresh()
@@ -130,7 +133,9 @@ public class MutationTreeScreen extends TreeScreen
         if (checker.getTree() != this.getTree()) {this.onTreeChanged();}
         super.refresh();
         if (focusNameField && panel.getNameField() != null) {this.focusText(panel.getNameField());}
+        if (focusSearchField && panel.getSearchField() != null) {this.focusText(panel.getSearchField());}
         this.focusNameField = false;
+        this.focusSearchField = false;
     }
 
     // ----- changes -----
@@ -156,16 +161,9 @@ public class MutationTreeScreen extends TreeScreen
         if (node != null) {this.change(this.getTree().withNode(change.apply(node)), action);}
     }
 
-    public void changeMutation(int id, UnaryOperator<Mutation> change, String action)
-    {
-        this.changeNode(this.getTree().getGroupOf(id).id(), group ->
-        {
-            Mutation mutation = group.getMutation(id);
-            return group.withMutation(change.apply(mutation), group.mutations().indexOf(mutation));
-        }, action);
-    }
-
     public void changeLevels(UnaryOperator<LevelSettings> change, String action) {this.change(this.getTree().withLevels(change.apply(this.getTree().levels())), action);}
+    public void changeMutation(Mutation newMutation, String action) {this.change(this.getTree().withMutation(newMutation), action);}
+    public void deleteMutation(int id) {this.change(this.getTree().withoutMutation(id), "");}
     public void changeComposedPower(ComposedPower newPower, String action) {this.change(this.getTree().withComposedPower(newPower), action);}
     public void deleteComposedPower(int id) {this.change(this.getTree().withoutComposedPower(id), "");}
 
@@ -179,26 +177,18 @@ public class MutationTreeScreen extends TreeScreen
         return TreeNode.start(id, text("start.default_name").getString(), Identifier.withDefaultNamespace("grass_block"), x, y, color);
     }
 
-    public void addMutation(int groupId)
-    {
-        int id = this.getTree().nextId();
-        Mutation mutation = new Mutation(id, text("mutation.default_name").getString(), Incarna.id("experience_crystal"), List.of());
-        this.changeNode(groupId, group -> group.withMutation(mutation, group.mutations().size()), "");
-        this.select(id);
-        this.focusNameField = true;
-    }
-
-    private void moveMutation(int id, double mouseX, double mouseY)
+    //from the selected group to the one under the mouse, or to another place in the same group
+    private void moveMutation(int mutationId, double mouseX, double mouseY)
     {
         MutationTree tree = this.getTree();
-        TreeNode group = tree.getGroupOf(id), newGroup = canvas.getNodeAt(mouseX, mouseY);
+        TreeNode group = tree.getNode(selectedId), newGroup = canvas.getNodeAt(mouseX, mouseY);
         if (group == null || newGroup == null || newGroup.isStart()) {return;}
 
-        Mutation mutation = group.getMutation(id), mutationUnderMouse = newGroup.getMutation(canvas.getTarget(mouseX, mouseY).id());
-        int index = mutationUnderMouse == null ? newGroup.mutations().size() : newGroup.mutations().indexOf(mutationUnderMouse);
-        if (newGroup != group) {tree = tree.withNode(group.withoutMutation(id));}
-        this.change(tree.withNode(newGroup.withMutation(mutation, index)), "");
-        this.requestRefresh();
+        int index = newGroup.mutations().indexOf(canvas.getTarget(mouseX, mouseY).mutationId());
+        if (newGroup != group) {tree = tree.withNode(group.withoutMutation(mutationId));}
+        this.change(tree.withNode(newGroup.withMutation(mutationId, index == -1 ? newGroup.mutations().size() : index)), "");
+        this.select(newGroup.id());
+        this.selectMutation(mutationId);
     }
 
     private boolean canAddPath(int from, int to) {return this.getTree().canBeLinked(from, to) && !this.getTree().areLinked(from, to);}
@@ -218,13 +208,6 @@ public class MutationTreeScreen extends TreeScreen
 
     public void deleteSelection()
     {
-        TreeNode group = this.getTree().getGroupOf(selectedId);
-        if (group != null)
-        {
-            this.changeNode(group.id(), node -> node.withoutMutation(selectedId), "");
-            this.select(group.id());
-            return;
-        }
         this.change(this.getTree().withoutNode(selectedId).withoutPath(selectedId), "");
         this.select(0);
     }
@@ -248,12 +231,11 @@ public class MutationTreeScreen extends TreeScreen
     private void onUndoOrRedo()
     {
         this.onTreeChanged();
-        boolean isSelectionGone = this.getTree().getNodeWith(selectedId) == null && this.getTree().getPath(selectedId) == null;
+        boolean isSelectionGone = this.getTree().getNode(selectedId) == null && this.getTree().getPath(selectedId) == null;
         this.select(isSelectionGone ? 0 : selectedId);
     }
 
-    public void pickIcon(Consumer<Identifier> onPick) {this.minecraft.gui.setScreen(new ItemPickerScreen(this, onPick));}
-    public void composePower(int id) {this.minecraft.gui.setScreen(new PowerScreen(this, this, id));} //id : 0 for a new one
+    public void openMutation(int id) {this.minecraft.gui.setScreen(new MutationScreen(this, this, id));} //id : 0 for a new one
 
     // ----- selection and tools -----
 
@@ -261,7 +243,14 @@ public class MutationTreeScreen extends TreeScreen
     {
         if (id != selectedId && tool == Tool.CUT_PATHS) {this.setTool(Tool.NONE);}
         history.endAction();
+        this.selectMutation(0);
         super.select(id);
+    }
+
+    private void selectMutation(int id)
+    {
+        this.selectedMutationId = id;
+        canvas.setSelectedMutation(id);
     }
 
     private void setTool(Tool tool)
@@ -331,7 +320,13 @@ public class MutationTreeScreen extends TreeScreen
             }
             case MUTATION ->
             {
-                this.onBoxClicked(target.id(), doubleClick);
+                if (doubleClick && target.id() == selectedId && target.mutationId() == selectedMutationId)
+                {
+                    this.openMutation(target.mutationId());
+                    return Drag.NONE;
+                }
+                this.select(target.id());
+                this.selectMutation(target.mutationId());
                 return Drag.MUTATION;
             }
             case PATH_HANDLE ->
@@ -341,7 +336,8 @@ public class MutationTreeScreen extends TreeScreen
             }
             case ADD_MUTATION ->
             {
-                this.addMutation(target.id());
+                this.select(target.id());
+                this.focusSearchField = true;
                 return Drag.NONE;
             }
             case PATH ->
@@ -386,7 +382,7 @@ public class MutationTreeScreen extends TreeScreen
         history.endAction();
 
         if (finishedDrag == Drag.VIEW && !hasMoved) {this.onClickReleased(event);}
-        if (finishedDrag == Drag.MUTATION && hasMoved) {this.moveMutation(selectedId, event.x(), event.y());}
+        if (finishedDrag == Drag.MUTATION && hasMoved) {this.moveMutation(selectedMutationId, event.x(), event.y());}
         if (finishedDrag == Drag.PATH) {this.onNewPathReleased(event.x(), event.y(), hasMoved);}
         boolean isUsed = super.mouseReleased(event);
 
@@ -444,7 +440,12 @@ public class MutationTreeScreen extends TreeScreen
         }
         if (super.keyPressed(event)) {return true;}
         if (this.getFocused() instanceof EditBox || event.key() != InputConstants.KEY_DELETE) {return false;}
-        this.deleteSelection();
+        if (selectedMutationId == 0) {this.deleteSelection();}
+        else
+        {
+            this.changeNode(selectedId, group -> group.withoutMutation(selectedMutationId), "");
+            this.select(selectedId);
+        }
         return true;
     }
 
@@ -480,10 +481,8 @@ public class MutationTreeScreen extends TreeScreen
         {
             canvas.drawGhost(graphics, this.createNode(tool == Tool.ADD_START, mouseX, mouseY));
         }
-        if (drag == Drag.MUTATION && this.hasMoved() && this.getTree().getMutation(selectedId) != null)
-        {
-            graphics.fakeItem(TreeCanvas.getIcon(this.getTree().getMutation(selectedId).icon()), (int) canvas.toTreeX(mouseX) - 8, (int) canvas.toTreeY(mouseY) - 8);
-        }
+        Mutation draggedMutation = drag == Drag.MUTATION && this.hasMoved() ? this.getTree().getMutation(selectedMutationId) : null;
+        if (draggedMutation != null) {graphics.fakeItem(TreeCanvas.getIcon(draggedMutation.icon()), (int) canvas.toTreeX(mouseX) - 8, (int) canvas.toTreeY(mouseY) - 8);}
     }
 
     @Override protected Component getHint(TreeCanvas.Target target, int mouseX, int mouseY)
@@ -505,7 +504,13 @@ public class MutationTreeScreen extends TreeScreen
         });
     }
 
-    @Override protected List<Component> getTooltip(TreeCanvas.Target target) {return tool == Tool.CUT_PATHS ? List.of() : super.getTooltip(target);}
+    @Override protected List<Component> getTooltip(TreeCanvas.Target target)
+    {
+        if (tool == Tool.CUT_PATHS) {return List.of();}
+        List<Component> lines = super.getTooltip(target);
+        if (target.type() == TreeCanvas.TargetType.MUTATION) {lines.add(text("mutation.double_click").withStyle(ChatFormatting.DARK_GRAY));}
+        return lines;
+    }
 
     // ----- saving -----
 

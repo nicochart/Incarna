@@ -7,30 +7,32 @@ import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
-//powers : names from IncarnaPowers. Can be empty, or contain several powers (a bonus and its malus for example)
-//composedPowers : ids of the ones that are ticked in the list of the tree
-public record Mutation(int id, String name, Identifier icon, List<String> powers, int ranks, List<Integer> composedPowers)
+//Made once in the list of the tree, then ticked in as many groups as needed.
+//text : what the players read. If it is empty, they read what the powers do
+//powers : names from IncarnaPowers. composedPowers : ids of the ones that are ticked in the list of the tree
+public record Mutation(int id, String name, Identifier icon, String text, boolean isNegative, List<String> powers, List<Integer> composedPowers)
 {
-    public static final int MAX_RANKS = 3;
+    public static final int MAX_TEXT_LENGTH = 300;
 
     public static final Codec<Mutation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("id").forGetter(Mutation::id),
             Codec.STRING.fieldOf("name").forGetter(Mutation::name),
             Identifier.CODEC.fieldOf("icon").forGetter(Mutation::icon),
+            Codec.STRING.optionalFieldOf("text", "").forGetter(Mutation::text),
+            Codec.BOOL.optionalFieldOf("negative", false).forGetter(Mutation::isNegative),
             Codec.STRING.listOf().fieldOf("powers").forGetter(Mutation::powers),
-            Codec.intRange(1, MAX_RANKS).optionalFieldOf("ranks", 1).forGetter(Mutation::ranks),
-            Codec.INT.listOf().lenientOptionalFieldOf("composed_powers", List.of()).forGetter(Mutation::composedPowers)
+            Codec.INT.listOf().optionalFieldOf("composed_powers", List.of()).forGetter(Mutation::composedPowers)
     ).apply(instance, Mutation::new));
 
-    public Mutation(int id, String name, Identifier icon, List<String> powers) {this(id, name, icon, powers, 1, List.of());}
+    public static Mutation create(int id, String name, Identifier icon) {return new Mutation(id, name, icon, "", false, List.of(), List.of());}
 
-    public Mutation withName(String name) {return new Mutation(id, name, icon, powers, ranks, composedPowers);}
-    public Mutation withIcon(Identifier icon) {return new Mutation(id, name, icon, powers, ranks, composedPowers);}
-    public Mutation withPowers(List<String> powers) {return new Mutation(id, name, icon, powers, ranks, composedPowers);}
-    public Mutation withRanks(int ranks) {return new Mutation(id, name, icon, powers, ranks, composedPowers);}
-    public Mutation withComposedPowers(List<Integer> composedPowers) {return new Mutation(id, name, icon, powers, ranks, composedPowers);}
+    public Mutation withName(String name) {return new Mutation(id, name, icon, text, isNegative, powers, composedPowers);}
+    public Mutation withIcon(Identifier icon) {return new Mutation(id, name, icon, text, isNegative, powers, composedPowers);}
+    public Mutation withText(String text) {return new Mutation(id, name, icon, text.strip(), isNegative, powers, composedPowers);}
+    public Mutation withNegative(boolean isNegative) {return new Mutation(id, name, icon, text, isNegative, powers, composedPowers);}
+    public Mutation withPowers(List<String> powers) {return new Mutation(id, name, icon, text, isNegative, powers, composedPowers);}
+    public Mutation withComposedPowers(List<Integer> composedPowers) {return new Mutation(id, name, icon, text, isNegative, powers, composedPowers);}
 
-    //ranks are useless if none of the powers gets stronger
-    public boolean canHaveRanks() {return powers.stream().anyMatch(IncarnaPowers::hasRanks);}
-    public int getMaxRank() {return this.canHaveRanks() ? ranks : 1;}
+    //true if one of its powers gets stronger with the rank of the group
+    public boolean hasRanks() {return powers.stream().anyMatch(IncarnaPowers::hasRanks);}
 }

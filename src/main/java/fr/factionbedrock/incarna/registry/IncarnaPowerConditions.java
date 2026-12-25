@@ -80,7 +80,7 @@ public class IncarnaPowerConditions
     public static final ConditionType HUNGER = register("state", "hunger", new LimitCondition(player -> player.getFoodData().getFoodLevel(), new NumberSetting("food", 6, 0, 20)));
     public static final ConditionType AIR = register("state", "air", new LimitCondition(player -> Math.ceil(player.getAirSupply() / 30.0), new NumberSetting("bubbles", 3, 0, 10)));
     public static final ConditionType EFFECT = register("state", "effect", new ConditionType((player, part) -> player.getActiveEffects().stream().anyMatch(effect -> STATUS_EFFECTS.matches(part, effect.getEffect())), STATUS_EFFECTS));
-    public static final ConditionType MUTATION = register("state", "mutation", new ConditionType((player, part) -> part.get(MUTATIONS).stream().anyMatch(id -> PlayerHelper.getPlayerProgress(player).getRank(id) > 0), MUTATIONS));
+    public static final ConditionType MUTATION = register("state", "mutation", new ConditionType((player, part) -> part.get(MUTATIONS).stream().anyMatch(id -> PlayerHelper.hasMutation(player, id)), MUTATIONS));
 
     //who is around
     public static final ConditionType NEAR_ENTITY = register("around", "near_entity", new NearEntityCondition((player, entity, part) ->

@@ -62,24 +62,15 @@ public class PlayerChoices
 
     public int getLostLevels(Crossing crossing) {return progress.getLevel() - crossing.progress().getLevel();}
 
-    //Why this starting point or this mutation can't be taken, null if it can. Also used as a translation key
+    //Why this starting point or this group can't be taken, null if it can. Also used as a translation key
     @Nullable public String getObstacle(int id)
     {
-        TreeNode node = tree.getNodeWith(id);
-        if (node == null || node.id() == id && !node.isStart()) {return "no_path";}
+        TreeNode node = tree.getNode(id);
+        if (node == null) {return "no_path";}
+        if (node.isStart() && progress.start() != 0) {return progress.start() == id ? "owned_start" : "other_start";}
 
-        if (node.isStart())
-        {
-            if (progress.start() == id) {return "owned_start";}
-            if (progress.start() != 0) {return "other_start";}
-        }
-        else
-        {
-            int rank = progress.getRank(id);
-            if (rank > 0 && rank >= node.getMutation(id).getMaxRank()) {return rank == 1 ? "owned" : "max_rank";}
-            if (rank == 0 && node.singleChoice() && progress.owns(node)) {return "other_choice";}
-        }
-
+        int rank = progress.getRank(id);
+        if (rank > 0 && rank >= tree.getMaxRank(node)) {return rank == 1 ? "owned" : "max_rank";}
         if (this.getCrossings(node).isEmpty()) {return progress.carriesNothing() ? "no_start" : "no_path";}
         return progress.points() < 1 ? "no_point" : null;
     }
@@ -89,10 +80,10 @@ public class PlayerChoices
     {
         if (this.getObstacle(id) != null) {return null;}
 
-        TreeNode node = tree.getNodeWith(id);
+        TreeNode node = tree.getNode(id);
         for (Crossing crossing : this.getCrossings(node))
         {
-            if (crossing.getPathId() == pathId) {return crossing.progress().withTaken(node, id);}
+            if (crossing.getPathId() == pathId) {return crossing.progress().withTaken(node);}
         }
         return null;
     }

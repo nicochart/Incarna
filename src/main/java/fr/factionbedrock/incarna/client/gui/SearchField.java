@@ -19,7 +19,8 @@ public class SearchField extends EditBox
     public SearchField(Font font, int x, int y, int width, int height, Component name, String search, Consumer<String> onSearch)
     {
         super(font, x, y, width, height, name);
-        String shownName = font.plainSubstrByWidth(name.getString(), width - 10);
+        boolean isTooLong = font.width(name) > width - 10;
+        String shownName = isTooLong ? font.plainSubstrByWidth(name.getString(), width - 10 - font.width("…")).strip() + "…" : name.getString();
         this.setValue(search);
         this.setSuggestion(search.isEmpty() ? shownName : null);
         this.setResponder(text ->

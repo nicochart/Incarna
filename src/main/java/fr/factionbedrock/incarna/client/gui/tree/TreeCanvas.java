@@ -30,6 +30,8 @@ public class TreeCanvas
     public static final int CUT_COLOR = 0xFFF0625A;
     public static final int SELECTED_COLOR = 0xFFFFFFFF;
     public static final int OWNED_COLOR = 0xFF7FD36B;
+    public static final int POSITIVE_COLOR = 0xFF7FD36B;
+    public static final int NEGATIVE_COLOR = 0xFFF0625A;
     public static final int DISABLED_COLOR = 0xFFA8A8A8;
     protected static final Identifier SCISSORS_SPRITE = Incarna.id("mutation_tree/scissors");
     public static final Component SCISSORS = Component.object(new AtlasSprite(AtlasIds.GUI, SCISSORS_SPRITE), Component.literal("✂"));
@@ -46,12 +48,12 @@ public class TreeCanvas
     private static final int SLOTS_PER_ROW = 5;
     private static final int HEADER_HEIGHT = 24;
     private static final Component START_TEXT = Component.translatable("gui."+Incarna.MOD_ID+".mutation_tree.start");
-    private static final Component SINGLE_CHOICE_TEXT = Component.translatable("gui."+Incarna.MOD_ID+".mutation_tree.single_choice");
 
     private final Minecraft minecraft = Minecraft.getInstance();
     protected final Font font = minecraft.font;
     private final boolean editable;
     protected MutationTree tree = MutationTree.EMPTY;
+    private int selectedMutationId = 0; //in the selected group
     private TreeChecker checker = new TreeChecker(tree);
 
     private int left, top, right, bottom;
@@ -63,6 +65,7 @@ public class TreeCanvas
 
     public void setTree(MutationTree tree) {this.tree = tree;}
     public void setChecker(TreeChecker checker) {this.checker = checker;}
+    public void setSelectedMutation(int id) {this.selectedMutationId = id;}
 
     //same place and same zoom as another canvas
     public void copyView(TreeCanvas other)
@@ -122,10 +125,10 @@ public class TreeCanvas
         for (TreeNode node : tree.nodes())
         {
             ScreenRectangle box = this.getBox(node);
-            minX = Math.min(minX, box.left() - 16);
-            minY = Math.min(minY, box.top() - 16);
-            maxX = Math.max(maxX, box.right() + 16);
-            maxY = Math.max(maxY, box.bottom() + 16);
+            minX = Math.min(minX, box.left() - 12);
+            minY = Math.min(minY, box.top() - 12);
+            maxX = Math.max(maxX, box.right() + 12);
+            maxY = Math.max(maxY, box.bottom() + 12);
         }
         this.centerOn((minX + maxX) / 2.0D, (minY + maxY) / 2.0D);
         while (zoom > 1 && ((maxX - minX) * getScale() > right - left || (maxY - minY) * getScale() > bottom - top)) {zoom--;}
@@ -154,7 +157,6 @@ public class TreeCanvas
         {
             int slots = this.getSlotCount(node), rows = Mth.positiveCeilDiv(slots, SLOTS_PER_ROW);
             width = Math.max(width, Math.min(slots, SLOTS_PER_ROW) * SLOT_SIZE + 8);
-            if (node.singleChoice()) {width = Math.max(width, font.width(SINGLE_CHOICE_TEXT) + 30);}
             if (rows > 0) {height += rows * SLOT_SIZE + 5;}
         }
         width += width % 2;
@@ -178,15 +180,15 @@ public class TreeCanvas
 
         for (TreeNode node : tree.nodes().reversed())
         {
-            if (editable && this.getPathHandle(node).containsPoint(x, y)) {return new Target(TargetType.PATH_HANDLE, node.id());}
+            if (editable && this.getPathHandle(node).containsPoint(x, y)) {return new Target(TargetType.PATH_HANDLE, node.id(), 0);}
             if (!this.getBox(node).containsPoint(x, y)) {continue;}
 
             for (int i = 0; !node.isStart() && i < this.getSlotCount(node); i++)
             {
                 if (!this.getSlot(node, i).containsPoint(x, y)) {continue;}
-                return i < node.mutations().size() ? new Target(TargetType.MUTATION, node.mutations().get(i).id()) : new Target(TargetType.ADD_MUTATION, node.id());
+                return i < node.mutations().size() ? new Target(TargetType.MUTATION, node.id(), tree.getMutations(node).get(i).id()) : new Target(TargetType.ADD_MUTATION, node.id(), 0);
             }
-            return new Target(TargetType.NODE, node.id());
+            return new Target(TargetType.NODE, node.id(), 0);
         }
 
         TreePath closestPath = null;
@@ -200,14 +202,10 @@ public class TreeCanvas
                 closestPath = path;
             }
         }
-        return closestPath == null ? Target.NOTHING : new Target(TargetType.PATH, closestPath.id());
+        return closestPath == null ? Target.NOTHING : new Target(TargetType.PATH, closestPath.id(), 0);
     }
 
-    @Nullable public TreeNode getNodeAt(double mouseX, double mouseY)
-    {
-        Target target = this.getTarget(mouseX, mouseY);
-        return target.type() == TargetType.MUTATION ? tree.getGroupOf(target.id()) : tree.getNode(target.id());
-    }
+    @Nullable public TreeNode getNodeAt(double mouseX, double mouseY) {return tree.getNode(this.getTarget(mouseX, mouseY).id());}
 
     private double getDistanceTo(TreePath path, double x, double y)
     {
@@ -339,42 +337,36 @@ public class TreeCanvas
         fillRounded(graphics, box.left() + 1, box.top() + 1, box.right() - 1, box.bottom() - 1, 1, node.isStart() ? ARGB.srgbLerp(0.3F, BOX_COLOR, node.color().getTextureDiffuseColor()) : BOX_COLOR);
         this.drawHeader(graphics, node, box);
 
-        for (int i = 0; !node.isStart() && i < this.getSlotCount(node); i++)
+        List<Mutation> mutations = tree.getMutations(node);
+        for (int i = 0; i < mutations.size(); i++)
         {
+            Mutation mutation = mutations.get(i);
             ScreenRectangle slot = this.getSlot(node, i);
-            boolean isAddSlot = i == node.mutations().size();
-            boolean isHovered = isAddSlot ? hovered.type() == TargetType.ADD_MUTATION && hovered.id() == node.id() : hovered.id() == node.mutations().get(i).id();
-            boolean isSelected = !isAddSlot && selectedId == node.mutations().get(i).id();
-            graphics.fill(slot.left(), slot.top(), slot.right(), slot.bottom(), SLOT_COLOR);
-            graphics.outline(slot.left(), slot.top(), SLOT_SIZE, SLOT_SIZE, isSelected ? SELECTED_COLOR : isHovered ? PATH_COLOR : BOX_COLOR);
-            if (isAddSlot)
-            {
-                graphics.centeredText(font, "+", slot.left() + SLOT_SIZE / 2, slot.top() + 5, isHovered ? SELECTED_COLOR : BORDER_COLOR);
-                continue;
-            }
-            graphics.fakeItem(getIcon(node.mutations().get(i).icon()), slot.left() + 1, slot.top() + 1);
-            this.drawRanks(graphics, slot, node.mutations().get(i));
+            boolean isSelected = node.id() == selectedId && mutation.id() == selectedMutationId, isHovered = mutation.id() == hovered.mutationId();
+            drawFramedIcon(graphics, getIcon(mutation.icon()), slot.left(), slot.top(), isSelected ? SELECTED_COLOR : isHovered ? ARGB.srgbLerp(0.6F, getColor(mutation), SELECTED_COLOR) : getColor(mutation));
         }
+        if (editable && !node.isStart()) {this.drawAddSlot(graphics, this.getSlot(node, mutations.size()), hovered.type() == TargetType.ADD_MUTATION && hovered.id() == node.id());}
     }
 
-    //one small bar for each rank, lit if the player has it
-    private void drawRanks(GuiGraphicsExtractor graphics, ScreenRectangle slot, Mutation mutation)
+    private void drawAddSlot(GuiGraphicsExtractor graphics, ScreenRectangle slot, boolean isHovered)
     {
-        int ranks = mutation.getMaxRank(), firstX = slot.left() + (SLOT_SIZE - ranks * 5 - 1) / 2;
-        if (ranks == 1) {return;}
-        graphics.fill(firstX, slot.bottom() - 4, firstX + ranks * 5 + 1, slot.bottom(), BACKGROUND_COLOR);
-        for (int i = 0; i < ranks; i++) {graphics.fill(firstX + 1 + i * 5, slot.bottom() - 3, firstX + 5 + i * 5, slot.bottom() - 1, i < this.getRank(mutation) ? OWNED_COLOR : BORDER_COLOR);}
+        graphics.fill(slot.left(), slot.top(), slot.right(), slot.bottom(), SLOT_COLOR);
+        graphics.outline(slot.left(), slot.top(), SLOT_SIZE, SLOT_SIZE, isHovered ? PATH_COLOR : BOX_COLOR);
+        graphics.centeredText(font, "+", slot.left() + SLOT_SIZE / 2, slot.top() + 5, isHovered ? SELECTED_COLOR : BORDER_COLOR);
     }
-
-    protected int getRank(Mutation mutation) {return 0;}
 
     private void drawHeader(GuiGraphicsExtractor graphics, TreeNode node, ScreenRectangle box)
     {
-        boolean hasSecondLine = node.isStart() || node.singleChoice();
+        int ranks = node.isStart() ? 1 : tree.getMaxRank(node);
         graphics.fakeItem(getIcon(node.icon()), box.left() + 5, box.top() + 4);
-        graphics.text(font, node.name(), box.left() + 25, box.top() + (hasSecondLine ? 3 : 8), SELECTED_COLOR, false);
-        if (hasSecondLine) {graphics.text(font, node.isStart() ? START_TEXT : SINGLE_CHOICE_TEXT, box.left() + 25, box.top() + 13, LIGHT_TEXT_COLOR, false);}
+        graphics.text(font, node.name(), box.left() + 25, box.top() + (node.isStart() ? 3 : ranks > 1 ? 5 : 8), SELECTED_COLOR, false);
+        if (node.isStart()) {graphics.text(font, START_TEXT, box.left() + 25, box.top() + 13, LIGHT_TEXT_COLOR, false);}
+
+        //one small bar for each rank, lit if the player has it
+        for (int i = 0; ranks > 1 && i < ranks; i++) {graphics.fill(box.left() + 25 + i * 9, box.top() + 16, box.left() + 32 + i * 9, box.top() + 18, i < this.getRank(node) ? OWNED_COLOR : BORDER_COLOR);}
     }
+
+    protected int getRank(TreeNode group) {return 0;}
 
     private void drawPathHandle(GuiGraphicsExtractor graphics, TreeNode node, boolean isHovered)
     {
@@ -437,6 +429,16 @@ public class TreeCanvas
         }
     }
 
+    //the mutations that help the player are green, the other ones are red
+    public static int getColor(Mutation mutation) {return mutation.isNegative() ? NEGATIVE_COLOR : POSITIVE_COLOR;}
+
+    public static void drawFramedIcon(GuiGraphicsExtractor graphics, ItemStack icon, int x, int y, int frameColor)
+    {
+        graphics.fill(x, y, x + SLOT_SIZE, y + SLOT_SIZE, SLOT_COLOR);
+        graphics.outline(x, y, SLOT_SIZE, SLOT_SIZE, frameColor);
+        graphics.fakeItem(icon, x + 1, y + 1);
+    }
+
     //the item may come from a mod that isn't installed anymore
     public static ItemStack getIcon(Identifier id) {return BuiltInRegistries.ITEM.getOptional(id).map(Item::getDefaultInstance).orElseGet(Items.BARRIER::getDefaultInstance);}
 
@@ -444,9 +446,9 @@ public class TreeCanvas
 
     public enum TargetType {NOTHING, NODE, PATH_HANDLE, MUTATION, ADD_MUTATION, PATH}
 
-    //id : a node for NODE, PATH_HANDLE and ADD_MUTATION
-    public record Target(TargetType type, int id)
+    //id : a node, or a path for PATH. mutationId : only for MUTATION
+    public record Target(TargetType type, int id, int mutationId)
     {
-        public static final Target NOTHING = new Target(TargetType.NOTHING, 0);
+        public static final Target NOTHING = new Target(TargetType.NOTHING, 0, 0);
     }
 }

@@ -16,7 +16,6 @@ import fr.factionbedrock.incarna.registry.*;
 import fr.factionbedrock.incarna.tree.*;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -175,7 +174,13 @@ public class PlayerHelper
         if (cooldown > 0) {player.addEffect(new MobEffectInstance(IncarnaMobEffects.ABILITY_COOLDOWN, cooldown));}
     }
 
-    //power -> level. The level is the rank of the mutation, and always 1 for the team and the species
+    public static boolean hasMutation(Player player, int mutationId)
+    {
+        PlayerProgress progress = getPlayerProgress(player);
+        return getMutationTree(player).getGroupsWith(mutationId).stream().anyMatch(progress::owns);
+    }
+
+    //power -> level. The level is the rank of the group that gives it, and always 1 for the team and the species
     public static Map<IncarnaPower, Integer> getAllPowersFrom(Player player)
     {
         IncarnaTeam playerTeam = getPlayerTeam(player);
@@ -186,30 +191,21 @@ public class PlayerHelper
         playerSpecies.powers().forEach(power -> powers.put(power, 1));
 
         PlayerProgress progress = getPlayerProgress(player);
-        if (progress.mutations().isEmpty()) {return powers;}
-        for (TreeNode group : getMutationTree(player).nodes())
-        {
-            for (Mutation mutation : group.mutations())
-            {
-                int rank = progress.getRank(mutation.id());
-                if (rank == 0) {continue;}
-                mutation.powers().stream().map(IncarnaPowers.POWER_NAMES::get).filter(Objects::nonNull).forEach(power -> powers.merge(power, rank, Math::max));
-            }
-        }
+        if (progress.groups().isEmpty()) {return powers;}
+        MutationTree tree = getMutationTree(player);
+        progress.getMutations(tree).forEach((id, rank) -> tree.getMutation(id).powers().stream().map(IncarnaPowers.POWER_NAMES::get).filter(Objects::nonNull).forEach(power -> powers.merge(power, rank, Math::max)));
         return powers;
     }
 
     //the powers composed in the game, from the mutations only. A power that comes from several mutations only counts once
     public static List<ComposedPower> getComposedPowersFrom(Player player)
     {
-        PlayerProgress progress = getPlayerProgress(player);
         MutationTree tree = getMutationTree(player);
-        Stream<Mutation> mutations = tree.nodes().stream().flatMap(group -> group.mutations().stream()).filter(mutation -> progress.getRank(mutation.id()) > 0);
-        Set<Integer> powerIds = mutations.flatMap(mutation -> mutation.composedPowers().stream()).collect(Collectors.toSet());
+        Set<Integer> powerIds = getPlayerProgress(player).getMutations(tree).keySet().stream().flatMap(id -> tree.getMutation(id).composedPowers().stream()).collect(Collectors.toSet());
         return tree.composedPowers().stream().filter(power -> powerIds.contains(power.id()) && power.isComplete()).toList();
     }
 
-    //a mutation can be lost, or changed by the creator of the tree while the player is away
+    //a group can be lost, or changed by the creator of the tree while the player is away
     public static void removeLostPowers(ServerPlayer player, Map<IncarnaPower, Integer> powers)
     {
         Map<String, Integer> previousPowers = player.getAttachedOrElse(IncarnaAttachments.ACTIVE_POWERS, Map.of()), activePowers = new HashMap<>();

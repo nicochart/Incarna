@@ -2,6 +2,7 @@ package fr.factionbedrock.incarna.client.gui.power;
 
 import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.client.gui.SearchField;
+import fr.factionbedrock.incarna.client.gui.tree.SidePanel;
 import fr.factionbedrock.incarna.client.gui.tree.TreeCanvas;
 import fr.factionbedrock.incarna.power.composed.*;
 import fr.factionbedrock.incarna.power.composed.condition.TimeCondition;
@@ -12,6 +13,7 @@ import fr.factionbedrock.incarna.power.composed.setting.*;
 import fr.factionbedrock.incarna.registry.IncarnaPowerEffects;
 import fr.factionbedrock.incarna.tree.Mutation;
 import fr.factionbedrock.incarna.tree.MutationTree;
+import fr.factionbedrock.incarna.tree.TreeNode;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
@@ -64,20 +66,12 @@ public class PowerTexts
 
     // ----- sentences -----
 
-    //what the players read : the text of the creator, or the whole sentence
-    public MutableComponent getDescription(ComposedPower power) {return power.text().isEmpty() ? this.getSentence(power) : Component.literal(power.text());}
     public MutableComponent getSentence(ComposedPower power) {return Component.empty().append(this.getWhen(power)).append(" → ").append(this.getThen(power));}
-
-    //with its name first, like the other powers
-    public MutableComponent getNameAndDescription(ComposedPower power)
-    {
-        return power.name().isEmpty() ? this.getDescription(power) : Component.literal(power.name() + " – ").append(this.getDescription(power));
-    }
 
     //in a list. ⚠ : something must still be chosen
     public MutableComponent getTitle(ComposedPower power)
     {
-        MutableComponent title = power.name().isEmpty() ? this.getDescription(power) : Component.literal(power.name());
+        MutableComponent title = power.name().isEmpty() ? this.getSentence(power) : Component.literal(power.name());
         return Component.literal(power.isComplete() ? "" : "⚠ ").withStyle(ChatFormatting.YELLOW).append(title.withColor(POWER_COLOR));
     }
 
@@ -92,8 +86,43 @@ public class PowerTexts
     public static String getSearchedText(MutationTree tree, ComposedPower power)
     {
         String mutations = tree.getMutationsWith(power).stream().map(Mutation::name).collect(Collectors.joining(" "));
-        return String.join(" ", power.name(), power.text(), new PowerTexts(tree, 100).getSentence(power).getString(), mutations);
+        return String.join(" ", power.name(), new PowerTexts(tree, 100).getSentence(power).getString(), mutations);
     }
+
+    // ----- mutations -----
+
+    //what the players read : the text of the creator, or what its powers do
+    public MutableComponent getDescription(Mutation mutation)
+    {
+        if (!mutation.text().isEmpty()) {return Component.literal(mutation.text());}
+
+        MutableComponent text = Component.empty();
+        for (String power : mutation.powers()) {addPower(text, mutation, SidePanel.getPowerName(power), SidePanel.getPowerDescription(power));}
+        for (ComposedPower power : tree.getWorkingPowers(mutation)) {addPower(text, mutation, Component.literal(power.name()), this.getSentence(power));}
+        return text.getSiblings().isEmpty() ? PowerScreen.text("mutation.no_power") : text;
+    }
+
+    //its name is useless if the mutation has the same one
+    private static void addPower(MutableComponent text, Mutation mutation, Component name, Component description)
+    {
+        boolean isNameUseful = !name.getString().isEmpty() && !name.getString().equalsIgnoreCase(mutation.name());
+        text.append(text.getSiblings().isEmpty() ? "" : "\n").append(isNameUseful ? name.copy().append(" – ") : Component.empty()).append(description);
+    }
+
+    //the groups where it is ticked
+    public MutableComponent getUse(Mutation mutation)
+    {
+        List<Component> names = tree.getGroupsWith(mutation.id()).stream().<Component>map(group -> Component.literal(group.name())).toList();
+        return names.isEmpty() ? PowerScreen.text("mutations.not_used") : PowerScreen.text("mutations.used_in", this.joinNames(names, "and"));
+    }
+
+    public static String getSearchedText(MutationTree tree, Mutation mutation)
+    {
+        String groups = tree.getGroupsWith(mutation.id()).stream().map(TreeNode::name).collect(Collectors.joining(" "));
+        return String.join(" ", mutation.name(), new PowerTexts(tree, 100).getDescription(mutation).getString(), groups);
+    }
+
+    // ----- parts of a sentence -----
 
     public Component getWhen(ComposedPower power)
     {

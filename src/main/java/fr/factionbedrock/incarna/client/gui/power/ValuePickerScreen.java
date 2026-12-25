@@ -56,6 +56,7 @@ public class ValuePickerScreen extends Screen
     private String search = "";
     private EditBox searchField;
     private ValueGrid grid;
+    private Button doneButton; //only if several things can be ticked
 
     public ValuePickerScreen(Screen parent, PartType type, RegistrySetting<?> setting, List<TagOrElementLocation> chosenValues, Consumer<List<TagOrElementLocation>> onPick)
     {
@@ -104,7 +105,7 @@ public class ValuePickerScreen extends Screen
         }
         else
         {
-            this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.confirm()).bounds(this.width / 2 - 102, this.height - 26, 100, 20).build());
+            this.doneButton = this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.confirm()).bounds(this.width / 2 - 102, this.height - 26, 100, 20).build());
             this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose()).bounds(this.width / 2 + 2, this.height - 26, 100, 20).build());
         }
         this.setInitialFocus(searchField);
@@ -158,6 +159,9 @@ public class ValuePickerScreen extends Screen
         else if (!chosenValues.remove(value.id())) {chosenValues.add(value.id());}
     }
 
+    //false as long as something must still be ticked
+    private boolean canConfirm() {return !setting.isSingle() && setting.isFilled(List.copyOf(chosenValues));}
+
     private void confirm()
     {
         this.onPick.accept(List.copyOf(chosenValues));
@@ -178,7 +182,7 @@ public class ValuePickerScreen extends Screen
     @Override public boolean keyPressed(KeyEvent event)
     {
         if (!event.isConfirmation() || this.getFocused() != searchField) {return super.keyPressed(event);}
-        if (search.isBlank() && !setting.isSingle()) {this.confirm();}
+        if (search.isBlank() && this.canConfirm()) {this.confirm();}
         else if (!search.isBlank() && !foundValues.isEmpty())
         {
             this.pick(foundValues.getFirst());
@@ -191,6 +195,7 @@ public class ValuePickerScreen extends Screen
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta)
     {
+        if (!setting.isSingle()) {doneButton.active = this.canConfirm();}
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.centeredText(this.font, this.title, this.width / 2, 9, 0xFFFFFFFF);
         if (foundValues.isEmpty())

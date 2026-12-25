@@ -6,7 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-//sent when a player takes a starting point or a mutation. pathId : 0 if there is no path to take.
+//sent when a player takes a starting point or a group. pathId : 0 if there is no path to take.
 //rank and lostLevels : what the player has been told, the server refuses if it finds something else
 public record MutationChoiceC2SData(int id, int rank, int pathId, int lostLevels) implements CustomPacketPayload
 {

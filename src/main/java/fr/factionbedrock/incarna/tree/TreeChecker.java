@@ -100,10 +100,12 @@ public class TreeChecker
             if (node.isStart() && tree.getPathsOf(node.id()).isEmpty()) {this.warn(node.id(), "start_without_path", node.name());}
             if (!node.isStart() && !starts.isEmpty() && !reachable.contains(node.id())) {this.warn(node.id(), "unreachable_group", node.name());}
             if (!node.isStart() && node.mutations().isEmpty()) {this.warn(node.id(), "empty_group", node.name());}
-            for (Mutation mutation : node.mutations())
-            {
-                if (tree.getComposedPowers(mutation).stream().anyMatch(this::isUnfinished)) {this.warn(mutation.id(), "incomplete_power", mutation.name());}
-            }
+        }
+        for (Mutation mutation : tree.mutations())
+        {
+            boolean isUseful = !tree.getGroupsWith(mutation.id()).isEmpty();
+            if (isUseful && mutation.powers().isEmpty() && mutation.composedPowers().isEmpty()) {this.warn(mutation.id(), "no_power", mutation.name());}
+            if (isUseful && tree.getComposedPowers(mutation).stream().anyMatch(this::isUnfinished)) {this.warn(mutation.id(), "incomplete_power", mutation.name());}
         }
     }
 

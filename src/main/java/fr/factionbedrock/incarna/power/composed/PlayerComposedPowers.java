@@ -30,7 +30,7 @@ public class PlayerComposedPowers
     private final Map<PowerPart, Boolean> slowConditions = new HashMap<>(); //results of the conditions that aren't tested every tick
     private final List<WaitingEffect> waitingEffects = new ArrayList<>();
     @Nullable private MutationTree tree;
-    private Map<Integer, Integer> mutations = Map.of();
+    private Map<Integer, Integer> groups = Map.of();
 
     private PlayerComposedPowers(ServerPlayer player) {this.player = player;}
 
@@ -77,14 +77,14 @@ public class PlayerComposedPowers
         if (health != player.getHealth()) {player.setAttached(IncarnaAttachments.HEALTH, player.getHealth());}
     }
 
-    //a mutation can be gained or lost, and a power can be changed by the creator of the tree
+    //a group can be gained or lost, and a power can be changed by the creator of the tree
     private void updatePowers()
     {
         MutationTree newTree = PlayerHelper.getMutationTree(player);
-        Map<Integer, Integer> newMutations = PlayerHelper.getPlayerProgress(player).mutations();
-        if (newTree == tree && newMutations.equals(mutations)) {return;}
+        Map<Integer, Integer> newGroups = PlayerHelper.getPlayerProgress(player).groups();
+        if (newTree == tree && newGroups.equals(groups)) {return;}
         this.tree = newTree;
-        this.mutations = newMutations;
+        this.groups = newGroups;
 
         List<RunningPower> newPowers = new ArrayList<>();
         for (ComposedPower power : PlayerHelper.getComposedPowersFrom(player))

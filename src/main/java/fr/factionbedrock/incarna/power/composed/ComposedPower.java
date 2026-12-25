@@ -6,7 +6,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.power.composed.effect.EffectType;
 import fr.factionbedrock.incarna.power.composed.setting.NumberSetting;
-import fr.factionbedrock.incarna.power.composed.setting.TextSetting;
 import fr.factionbedrock.incarna.registry.IncarnaPowerConditions;
 import fr.factionbedrock.incarna.registry.IncarnaPowerInstants;
 import org.jetbrains.annotations.Nullable;
@@ -21,12 +20,10 @@ import java.util.stream.Stream;
 //outcomes : one of them is drawn, with its chances
 //repeat : in seconds, for what lasts. 0 means only once, when the conditions become true
 //cooldown : in seconds, for what happens at a precise moment
-//text : what the players read. If it is empty, they read the sentence itself
-public record ComposedPower(int id, String name, List<List<PowerPart>> lines, List<PowerOutcome> outcomes, double repeat, double cooldown, String text)
+public record ComposedPower(int id, String name, List<List<PowerPart>> lines, List<PowerOutcome> outcomes, double repeat, double cooldown)
 {
     public static final NumberSetting REPEAT = new NumberSetting("repeat", 0, 0, 86400, 2);
     public static final NumberSetting COOLDOWN = new NumberSetting("cooldown", 0, 0, 86400, 2);
-    public static final TextSetting TEXT = new TextSetting("text", 300);
     private static final double DEFAULT_REPEAT = 60;
 
     public static final Codec<ComposedPower> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -35,8 +32,7 @@ public record ComposedPower(int id, String name, List<List<PowerPart>> lines, Li
             PowerPart.codec(ComposedPower::getConditionOrInstant).listOf().listOf().optionalFieldOf("when", List.of()).forGetter(ComposedPower::lines),
             PowerOutcome.CODEC.listOf().fieldOf("then").forGetter(ComposedPower::outcomes),
             Codec.DOUBLE.xmap(REPEAT::clean, repeat -> repeat).optionalFieldOf("repeat", REPEAT.getDefaultValue()).forGetter(ComposedPower::repeat),
-            Codec.DOUBLE.xmap(COOLDOWN::clean, cooldown -> cooldown).optionalFieldOf("cooldown", COOLDOWN.getDefaultValue()).forGetter(ComposedPower::cooldown),
-            Codec.STRING.xmap(TEXT::clean, text -> text).optionalFieldOf("text", TEXT.getDefaultValue()).forGetter(ComposedPower::text)
+            Codec.DOUBLE.xmap(COOLDOWN::clean, cooldown -> cooldown).optionalFieldOf("cooldown", COOLDOWN.getDefaultValue()).forGetter(ComposedPower::cooldown)
     ).apply(instance, ComposedPower::new));
 
     //a power that can't be read (one of its parts doesn't exist anymore) is left out, the rest of the tree must not be lost with it
@@ -51,7 +47,7 @@ public record ComposedPower(int id, String name, List<List<PowerPart>> lines, Li
         outcomes = outcomes.isEmpty() ? List.of(new PowerOutcome(PowerOutcome.CHANCE.getDefaultValue(), List.of())) : outcomes;
     }
 
-    public static ComposedPower create(int id) {return new ComposedPower(id, "", List.of(), List.of(), 0, 0, "");}
+    public static ComposedPower create(int id) {return new ComposedPower(id, "", List.of(), List.of(), 0, 0);}
 
     @Nullable private static PartType getConditionOrInstant(String name)
     {
@@ -59,12 +55,11 @@ public record ComposedPower(int id, String name, List<List<PowerPart>> lines, Li
         return condition != null ? condition : IncarnaPowerInstants.INSTANT_NAMES.get(name);
     }
 
-    public ComposedPower withName(String name) {return new ComposedPower(id, name.strip(), lines, outcomes, repeat, cooldown, text);}
-    public ComposedPower withLines(List<List<PowerPart>> lines) {return new ComposedPower(id, name, lines, outcomes, repeat, cooldown, text);}
-    public ComposedPower withOutcomes(List<PowerOutcome> outcomes) {return new ComposedPower(id, name, lines, outcomes, repeat, cooldown, text);}
-    public ComposedPower withRepeat(double repeat) {return new ComposedPower(id, name, lines, outcomes, REPEAT.clean(repeat), cooldown, text);}
-    public ComposedPower withCooldown(double cooldown) {return new ComposedPower(id, name, lines, outcomes, repeat, COOLDOWN.clean(cooldown), text);}
-    public ComposedPower withText(String text) {return new ComposedPower(id, name, lines, outcomes, repeat, cooldown, TEXT.clean(text));}
+    public ComposedPower withName(String name) {return new ComposedPower(id, name.strip(), lines, outcomes, repeat, cooldown);}
+    public ComposedPower withLines(List<List<PowerPart>> lines) {return new ComposedPower(id, name, lines, outcomes, repeat, cooldown);}
+    public ComposedPower withOutcomes(List<PowerOutcome> outcomes) {return new ComposedPower(id, name, lines, outcomes, repeat, cooldown);}
+    public ComposedPower withRepeat(double repeat) {return new ComposedPower(id, name, lines, outcomes, REPEAT.clean(repeat), cooldown);}
+    public ComposedPower withCooldown(double cooldown) {return new ComposedPower(id, name, lines, outcomes, repeat, COOLDOWN.clean(cooldown));}
 
     @Nullable public static PowerPart getInstant(List<PowerPart> line)
     {

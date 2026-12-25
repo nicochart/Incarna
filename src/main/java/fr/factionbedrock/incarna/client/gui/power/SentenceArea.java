@@ -120,7 +120,7 @@ public class SentenceArea extends AbstractScrollArea
         MutableComponent text = Component.empty().append(PowerScreen.text("power.settings"));
         if (power.canRepeat()) {text.append(" · ").append(power.getRepeatDelay() == 0 ? PowerScreen.text("power.once") : PowerScreen.text("power.every", PowerTexts.formatSeconds(power.getRepeatDelay())));}
         if (power.hasInstant()) {text.append(" · ").append(power.cooldown() == 0 ? PowerScreen.text("power.no_cooldown") : PowerScreen.text("power.with_cooldown", PowerTexts.formatSeconds(power.cooldown())));}
-        return power.text().isEmpty() ? text : text.append(" · ").append(PowerScreen.text("power.with_text"));
+        return text;
     }
 
     private void startLine(Component text, int x)

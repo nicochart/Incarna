@@ -16,7 +16,6 @@ import net.minecraft.network.chat.MutableComponent;
 public abstract class PanelScreen extends Screen
 {
     protected static final int TOOLBAR_HEIGHT = 24;
-    protected static final int PANEL_WIDTH = 140;
     protected static final int ICON_BUTTON_WIDTH = 18;
     protected static final int BAR_COLOR = 0xFF20232A;
     protected static final int HINT_COLOR = 0xFFB4BCCB;
@@ -25,6 +24,9 @@ public abstract class PanelScreen extends Screen
     private boolean refreshRequested = false;
 
     protected PanelScreen(Component title) {super(title);}
+
+    //wider when there is room for it
+    protected int getPanelWidth() {return Math.clamp(this.width / 3, 140, 180);}
 
     public static MutableComponent text(String key, Object ... args) {return Component.translatable("gui."+Incarna.MOD_ID+".mutation_tree."+key, args);}
 
@@ -66,8 +68,9 @@ public abstract class PanelScreen extends Screen
         this.drawContent(graphics, mouseX, mouseY);
         graphics.fill(0, 0, this.width, TOOLBAR_HEIGHT, BAR_COLOR);
         graphics.fill(0, TOOLBAR_HEIGHT - 1, this.width, TOOLBAR_HEIGHT, BAR_BORDER_COLOR);
-        graphics.fill(this.width - PANEL_WIDTH, TOOLBAR_HEIGHT, this.width, this.height, BAR_COLOR);
-        graphics.fill(this.width - PANEL_WIDTH, TOOLBAR_HEIGHT - 1, this.width - PANEL_WIDTH + 1, this.height, BAR_BORDER_COLOR);
+        int panelX = this.width - this.getPanelWidth();
+        graphics.fill(panelX, TOOLBAR_HEIGHT, this.width, this.height, BAR_COLOR);
+        graphics.fill(panelX, TOOLBAR_HEIGHT - 1, panelX + 1, this.height, BAR_BORDER_COLOR);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 }

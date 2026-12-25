@@ -46,7 +46,7 @@ public class PlayerTreeScreen extends TreeScreen
     {
         this();
         canvas.copyView(previousCanvas);
-        this.select(this.getTree().getNodeWith(selectedId) == null ? 0 : selectedId);
+        this.select(this.getTree().getNode(selectedId) == null ? 0 : selectedId);
     }
 
     private PlayerTreeScreen(PlayerTreeCanvas canvas)
@@ -78,7 +78,7 @@ public class PlayerTreeScreen extends TreeScreen
 
     @Override protected void init()
     {
-        canvas.setArea(0, TOOLBAR_HEIGHT, this.width - PANEL_WIDTH, this.height);
+        canvas.setArea(0, TOOLBAR_HEIGHT, this.width - this.getPanelWidth(), this.height);
         this.addIconButton(2, "show_everything", "◎", canvas::showEverything);
         int right = this.width - 2;
         if (this.canCheat())
@@ -97,7 +97,7 @@ public class PlayerTreeScreen extends TreeScreen
             this.addRenderableOnly(new LevelGauges(x, 6, gaugesWidth, false));
             this.addToolbarText(x + gaugesWidth + 8, points);
         }
-        this.panel = new PlayerTreePanel(this, this.width - PANEL_WIDTH + 6, TOOLBAR_HEIGHT + 6, PANEL_WIDTH - 12, this.height - 4);
+        this.panel = new PlayerTreePanel(this, this.width - this.getPanelWidth() + 6, TOOLBAR_HEIGHT + 6, this.getPanelWidth() - 12, this.height - 4);
     }
 
     private int addToolbarText(int x, Component text)
@@ -116,7 +116,7 @@ public class PlayerTreeScreen extends TreeScreen
         if (checker == null || checker.getTree() != tree) {this.checker = new TreeChecker(tree);}
         canvas.setChecker(checker);
         playerCanvas.setChoices(choices);
-        this.select(tree.getNodeWith(selectedId) == null ? 0 : selectedId);
+        this.select(tree.getNode(selectedId) == null ? 0 : selectedId);
     }
 
     @Override public void tick()
@@ -131,7 +131,7 @@ public class PlayerTreeScreen extends TreeScreen
 
     private void onChoiceMade()
     {
-        playerCanvas.flash(this.getTree().getNodeWith(sentChoice.id()).id());
+        playerCanvas.flash(sentChoice.id());
         this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BEACON_POWER_SELECT, 1.2F));
         if (sentChoice.lostLevels() > 0) {this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.CHAIN_BREAK, 0.8F));}
         this.sentChoice = null;
@@ -170,9 +170,8 @@ public class PlayerTreeScreen extends TreeScreen
 
     @Override public void select(int id)
     {
-        TreeNode node = this.getTree().getNodeWith(id);
-        boolean hasOneMutation = node != null && node.id() == id && node.mutations().size() == 1;
-        super.select(hasOneMutation ? node.mutations().getFirst().id() : id);
+        TreeNode node = this.getTree().getNode(id);
+        super.select(id);
         this.setCrossing(node == null || choices.getCrossings(node).isEmpty() ? null : choices.getCrossings(node).getFirst());
     }
 
@@ -235,17 +234,14 @@ public class PlayerTreeScreen extends TreeScreen
 
     @Override protected List<Component> getTooltip(TreeCanvas.Target target)
     {
-        TreeNode node = this.getTree().getNodeWith(target.id());
-        boolean isInPanel = node != null && node == this.getTree().getNodeWith(selectedId) && (target.id() == selectedId || target.id() == node.id());
-        if (isInPanel) {return List.of();}
+        TreeNode node = this.getTree().getNode(target.id());
+        if (node != null && node.id() == selectedId) {return List.of();} //the panel says everything about it
         List<Component> lines = super.getTooltip(target);
-        if (node == null) {return lines;}
-        if (node.id() == target.id()) {lines.add(Component.literal(node.name()));}
+        if (target.type() != TreeCanvas.TargetType.NODE) {return lines;}
 
-        //a mutation that is owned or excluded, or else the state of the whole box
-        String obstacle = String.valueOf(choices.getObstacle(target.id()));
-        boolean isAboutMutation = !this.isLost(node) && List.of("owned", "max_rank", "other_choice").contains(obstacle);
-        lines.add(isAboutMutation ? this.getObstacleText(node, target.id(), obstacle) : this.getState(node));
+        lines.add(Component.literal(node.name()));
+        this.getTree().getMutations(node).forEach(mutation -> lines.add(Component.literal(mutation.name()).withColor(TreeCanvas.getColor(mutation))));
+        lines.add(this.getState(node));
         return lines;
     }
 
@@ -258,23 +254,17 @@ public class PlayerTreeScreen extends TreeScreen
     {
         if (this.isLost(node)) {return text("player.state.will_be_lost").withColor(TreeCanvas.CUT_COLOR);}
         if (choices.getProgress().owns(node)) {return text(node.isStart() ? "player.obstacle.owned_start" : "player.obstacle.owned").withColor(TreeCanvas.OWNED_COLOR);}
-        if (choices.getCrossings(node).isEmpty()) {return this.getObstacleText(node, node.id(), node.isStart() ? choices.getObstacle(node.id()) : choices.getProgress().carriesNothing() ? "no_start" : "no_path");}
+        if (choices.getCrossings(node).isEmpty()) {return this.getObstacleText(node, choices.getObstacle(node.id()));}
 
         PlayerChoices.Crossing cheapest = choices.getCrossings(node).getFirst();
         if (!cheapest.lostNodes().isEmpty()) {return text("player.state.cost", choices.getLostLevels(cheapest)).withColor(TreeCanvas.CUT_COLOR);}
         return text(cheapest.cutPaths().isEmpty() ? "player.state.available" : "player.state.cuts").withStyle(ChatFormatting.GRAY);
     }
 
-    public Component getObstacleText(TreeNode node, int id, String obstacle)
+    public Component getObstacleText(TreeNode node, String obstacle)
     {
-        PlayerProgress progress = choices.getProgress();
-        String otherName = switch (obstacle)
-        {
-            case "other_start" -> this.getTree().getNode(progress.start()).name();
-            case "other_choice" -> node.mutations().stream().filter(mutation -> progress.getRank(mutation.id()) > 0).map(Mutation::name).collect(Collectors.joining(", "));
-            default -> "";
-        };
-        boolean isOwned = progress.start() == id || progress.getRank(id) > 0;
-        return text("player.obstacle." + obstacle, otherName).withColor(obstacle.equals("no_point") ? PlayerTreeCanvas.POINTS_COLOR : isOwned ? TreeCanvas.OWNED_COLOR : TreeCanvas.DISABLED_COLOR);
+        String startName = obstacle.equals("other_start") ? this.getTree().getNode(choices.getProgress().start()).name() : "";
+        boolean isOwned = choices.getProgress().owns(node);
+        return text("player.obstacle." + obstacle, startName).withColor(obstacle.equals("no_point") ? PlayerTreeCanvas.POINTS_COLOR : isOwned ? TreeCanvas.OWNED_COLOR : TreeCanvas.DISABLED_COLOR);
     }
 }

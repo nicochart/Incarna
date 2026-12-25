@@ -22,6 +22,7 @@ public class CommandScreen extends Screen
     private final Consumer<String> onDone;
     private String command;
     private CommandSuggestions suggestions;
+    private Button doneButton;
 
     public CommandScreen(Screen parent, String command, Consumer<String> onDone)
     {
@@ -49,7 +50,7 @@ public class CommandScreen extends Screen
             suggestions.updateCommandInfo();
         });
 
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.confirm()).bounds(this.width / 2 - 102, this.height - 26, 100, 20).build());
+        this.doneButton = this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.confirm()).bounds(this.width / 2 - 102, this.height - 26, 100, 20).build());
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose()).bounds(this.width / 2 + 2, this.height - 26, 100, 20).build());
         this.setInitialFocus(field);
     }
@@ -69,7 +70,7 @@ public class CommandScreen extends Screen
     @Override public boolean keyPressed(KeyEvent event)
     {
         if (suggestions.keyPressed(event) || super.keyPressed(event)) {return true;}
-        if (event.isConfirmation()) {this.confirm();}
+        if (event.isConfirmation() && !command.isBlank()) {this.confirm();}
         return event.isConfirmation();
     }
 
@@ -80,6 +81,7 @@ public class CommandScreen extends Screen
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta)
     {
+        doneButton.active = !command.isBlank();
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.centeredText(this.font, this.title, this.width / 2, 9, 0xFFFFFFFF);
         int y = 24;

@@ -2,6 +2,7 @@ package fr.factionbedrock.incarna.client.gui.power;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.factionbedrock.incarna.client.gui.SearchField;
+import fr.factionbedrock.incarna.client.gui.tree.EditorSubScreen;
 import fr.factionbedrock.incarna.client.gui.tree.MutationTreeScreen;
 import fr.factionbedrock.incarna.packet.IncarnaData;
 import fr.factionbedrock.incarna.power.composed.ComposedPower;
@@ -14,10 +15,8 @@ import fr.factionbedrock.incarna.power.composed.setting.RegistrySetting;
 import fr.factionbedrock.incarna.power.composed.setting.TextSetting;
 import fr.factionbedrock.incarna.registry.IncarnaPowerEffects;
 import fr.factionbedrock.incarna.registry.IncarnaPowerInstants;
-import fr.factionbedrock.incarna.tree.Mutation;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -26,6 +25,7 @@ import net.minecraft.util.ExtraCodecs.TagOrElementLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 //Composition of a power : its sentence, and the settings of the selected word on the right
@@ -57,22 +57,22 @@ public class PowerScreen extends EditorSubScreen
     }
 
     public Slot getSelection() {return selection;}
+    @Override protected boolean exists() {return powerId == 0 || this.getTree().getComposedPower(powerId) != null;}
 
     // ----- widgets -----
 
     @Override protected void init()
     {
-        Mutation mutation = this.getTree().getMutation(treeScreen.getSelectedId());
-        this.addToolbar(previousScreen != treeScreen ? text("powers") : mutation == null ? text("powers.back") : Component.literal(mutation.name()));
+        this.addToolbar();
         int nameX = redoButton.getRight() + 4;
         SearchField nameField = this.addRenderableWidget(new SearchField(this.font, nameX, 2, Math.min(saveButton.getX() - 4 - nameX, 200), 20, text("power.name"), this.getPower().name(), name -> this.changePower(power -> power.withName(name), "power.name")));
         nameField.setTooltip(Tooltip.create(text("power.name.tooltip")));
         nameField.moveCursorToStart(false);
 
-        sentence.setRectangle(this.width - PANEL_WIDTH, this.height - TOOLBAR_HEIGHT - 14, 0, TOOLBAR_HEIGHT);
+        sentence.setRectangle(this.width - this.getPanelWidth(), this.height - TOOLBAR_HEIGHT - 14, 0, TOOLBAR_HEIGHT);
         sentence.setPower(this.getPower());
         this.addRenderableWidget(sentence);
-        this.panel = new PowerPanel(this, this.width - PANEL_WIDTH + 6, TOOLBAR_HEIGHT + 6, PANEL_WIDTH - 12, this.height - 4);
+        this.panel = new PowerPanel(this, panel, this.width - this.getPanelWidth() + 6, TOOLBAR_HEIGHT + 6, this.getPanelWidth() - 12, this.height - 4);
     }
 
     @Override protected void refresh()
@@ -88,20 +88,29 @@ public class PowerScreen extends EditorSubScreen
     {
         treeScreen.endAction();
         this.selection = slot;
+        this.panel = null; //the next list begins at the top, without any search
         this.focusField = slot.isOutcome() || !slot.exists(this.getPower()) && slot != Slot.NOTHING; //the chances, or the search field
         this.requestRefresh();
     }
 
-    //something new often needs a choice at once : a biome, an item...
+    //something new often needs a choice at once : a biome, an item... If it is cancelled, nothing is added
     public void addPart(PartType type)
     {
+        PowerPart part = type.create();
+        PowerSetting<?> choice = type.getSettings().stream().filter(setting -> !part.isFilled(setting)).findFirst().orElse(null);
+        if (!hasPicker(choice)) {this.addPart(part); return;}
+        this.focusField = true; //the search, when coming back to the list
+        this.requestRefresh();
+        this.openPicker(part, choice, this::addPart);
+    }
+
+    private void addPart(PowerPart part)
+    {
         Slot slot = selection;
-        boolean isFirstAbility = type == IncarnaPowerInstants.ABILITY && !this.getPower().hasInstant() && this.getPower().cooldown() == 0;
-        this.changePower(power -> isFirstAbility ? slot.withPart(power, type.create()).withCooldown(DEFAULT_ABILITY_COOLDOWN) : slot.withPart(power, type.create()), "");
+        boolean isFirstAbility = part.type() == IncarnaPowerInstants.ABILITY && !this.getPower().hasInstant() && this.getPower().cooldown() == 0;
+        this.changePower(power -> isFirstAbility ? slot.withPart(power, part).withCooldown(DEFAULT_ABILITY_COOLDOWN) : slot.withPart(power, part), "");
         this.select(slot);
         this.focusField = true;
-        PowerPart part = slot.getPart(this.getPower());
-        type.getSettings().stream().filter(setting -> !part.isFilled(setting)).findFirst().ifPresent(this::openPicker);
     }
 
     public void deleteSelection()
@@ -135,11 +144,14 @@ public class PowerScreen extends EditorSubScreen
         this.onClose();
     }
 
-    public void openPicker(PowerSetting<?> setting)
+    private static boolean hasPicker(@Nullable PowerSetting<?> setting) {return setting instanceof RegistrySetting<?> || setting instanceof TextSetting;}
+
+    public void openPicker(PowerSetting<?> setting) {this.openPicker(selection.getPart(this.getPower()), setting, newPart -> this.changePart(part -> newPart, ""));}
+
+    private void openPicker(PowerPart part, PowerSetting<?> setting, Consumer<PowerPart> onChoice)
     {
-        PowerPart part = selection.getPart(this.getPower());
-        if (setting instanceof RegistrySetting<?> things) {this.minecraft.gui.setScreen(new ValuePickerScreen(this, part.type(), things, part.get(things), values -> this.changePart(other -> withValues(other, things, values), "")));}
-        if (setting instanceof TextSetting command) {this.minecraft.gui.setScreen(new CommandScreen(this, part.get(command), text -> this.changePart(other -> other.with(command, text), "")));}
+        if (setting instanceof RegistrySetting<?> things) {this.minecraft.gui.setScreen(new ValuePickerScreen(this, part.type(), things, part.get(things), values -> onChoice.accept(withValues(part, things, values))));}
+        if (setting instanceof TextSetting command) {this.minecraft.gui.setScreen(new CommandScreen(this, part.get(command), text -> onChoice.accept(part.with(command, text))));}
     }
 
     //"+20 %" doesn't change an attribute that is worth 0
@@ -152,8 +164,8 @@ public class PowerScreen extends EditorSubScreen
 
     @Override protected void onTreeReplaced()
     {
-        if (powerId != 0 && this.getTree().getComposedPower(powerId) == null) {this.onClose();}
-        else {this.select(selection.exists(this.getPower()) ? selection : Slot.NOTHING);}
+        super.onTreeReplaced();
+        if (this.exists()) {this.select(selection.exists(this.getPower()) ? selection : Slot.NOTHING);}
     }
 
     // ----- keyboard -----
@@ -161,7 +173,7 @@ public class PowerScreen extends EditorSubScreen
     @Override public boolean keyPressed(KeyEvent event)
     {
         if (super.keyPressed(event)) {return true;}
-        if (this.getFocused() instanceof EditBox || this.getFocused() instanceof MultiLineEditBox || event.key() != InputConstants.KEY_DELETE) {return false;}
+        if (this.getFocused() instanceof EditBox || event.key() != InputConstants.KEY_DELETE) {return false;}
         this.deleteSelection();
         return true;
     }

@@ -1,7 +1,6 @@
-package fr.factionbedrock.incarna.client.gui.power;
+package fr.factionbedrock.incarna.client.gui.tree;
 
 import fr.factionbedrock.incarna.client.gui.PanelScreen;
-import fr.factionbedrock.incarna.client.gui.tree.MutationTreeScreen;
 import fr.factionbedrock.incarna.tree.MutationTree;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -18,7 +17,7 @@ public abstract class EditorSubScreen extends PanelScreen
     private static final int MAX_BACK_BUTTON_WIDTH = 110;
 
     protected final MutationTreeScreen treeScreen;
-    protected final Screen previousScreen;
+    private final Screen previousScreen;
     protected Button undoButton, redoButton, saveButton;
 
     protected EditorSubScreen(Component title, MutationTreeScreen treeScreen, Screen previousScreen)
@@ -29,14 +28,20 @@ public abstract class EditorSubScreen extends PanelScreen
     }
 
     public MutationTree getTree() {return treeScreen.getTree();}
+    public void open(EditorSubScreen screen) {this.minecraft.gui.setScreen(screen);}
+
+    //false if what is shown has been deleted
+    protected boolean exists() {return true;}
+    protected Component getShortTitle() {return this.getTitle();}
+    private Screen getPreviousScreen() {return previousScreen instanceof EditorSubScreen screen && !screen.exists() ? screen.getPreviousScreen() : previousScreen;}
 
     // ----- toolbar -----
 
-    protected void addToolbar(Component previousName)
+    protected void addToolbar()
     {
-        Component backText = Component.literal("← ").append(previousName);
+        Component backText = Component.literal("← ").append(this.getPreviousScreen() instanceof EditorSubScreen screen ? screen.getShortTitle() : text("tree"));
         int backWidth = Math.min(this.font.width(backText) + 10, MAX_BACK_BUTTON_WIDTH);
-        this.addRenderableWidget(Button.builder(backText, button -> this.onClose()).bounds(2, 2, backWidth, 20).tooltip(Tooltip.create(previousScreen.getTitle())).build());
+        this.addRenderableWidget(Button.builder(backText, button -> this.onClose()).bounds(2, 2, backWidth, 20).tooltip(Tooltip.create(this.getPreviousScreen().getTitle())).build());
         this.undoButton = this.addIconButton(backWidth + 4, "undo", "←", this::undo);
         this.redoButton = this.addIconButton(backWidth + 4 + ICON_BUTTON_WIDTH, "redo", "→", this::redo);
         int saveWidth = Math.max(this.font.width(text("save")), this.font.width(text("saved"))) + 10;
@@ -56,7 +61,11 @@ public abstract class EditorSubScreen extends PanelScreen
     }
 
     //undone, redone, or saved by someone else : what is shown may have changed, or may not exist anymore
-    protected abstract void onTreeReplaced();
+    protected void onTreeReplaced()
+    {
+        if (this.exists()) {this.requestRefresh();}
+        else {this.onClose();}
+    }
 
     @Override public void tick()
     {
@@ -86,7 +95,7 @@ public abstract class EditorSubScreen extends PanelScreen
     {
         treeScreen.endAction();
         treeScreen.requestRefresh();
-        this.minecraft.gui.setScreen(previousScreen);
+        this.minecraft.gui.setScreen(this.getPreviousScreen());
     }
 
     @Override public void removed() {treeScreen.removed();}
@@ -97,8 +106,8 @@ public abstract class EditorSubScreen extends PanelScreen
 
     @Override protected void drawContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY)
     {
-        graphics.fill(0, TOOLBAR_HEIGHT, this.width - PANEL_WIDTH, this.height, AREA_COLOR);
-        FormattedCharSequence hint = this.font.split(this.getHint(), this.width - PANEL_WIDTH - 8).getFirst();
+        graphics.fill(0, TOOLBAR_HEIGHT, this.width - this.getPanelWidth(), this.height, AREA_COLOR);
+        FormattedCharSequence hint = this.font.split(this.getHint(), this.width - this.getPanelWidth() - 8).getFirst();
         graphics.fill(0, this.height - 13, this.font.width(hint) + 8, this.height, BAR_COLOR);
         graphics.text(this.font, hint, 4, this.height - 10, HINT_COLOR, false);
 

@@ -15,7 +15,6 @@ import fr.factionbedrock.incarna.registry.IncarnaPowerConditions;
 import fr.factionbedrock.incarna.registry.IncarnaPowerEffects;
 import fr.factionbedrock.incarna.registry.IncarnaPowerInstants;
 import fr.factionbedrock.incarna.tree.Mutation;
-import fr.factionbedrock.incarna.tree.TreeNode;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.*;
@@ -44,14 +43,15 @@ public class PowerPanel extends SidePanel<PowerScreen>
     @Nullable private PartType firstFoundPart;
     private RowList partList;
 
-    public PowerPanel(PowerScreen screen, int x, int y, int width, int bottom)
+    //previousPanel : null if something else has been selected. Otherwise, the list of what can be added stays where it was
+    public PowerPanel(PowerScreen screen, @Nullable PowerPanel previousPanel, int x, int y, int width, int bottom)
     {
         super(screen, x, y, width, bottom);
         Slot slot = screen.getSelection();
         PowerPart part = slot.getPart(screen.getPower());
         if (slot == Slot.NOTHING) {this.addPowerWidgets(screen.getPower());}
         else if (slot.isOutcome()) {this.addChanceWidgets(screen.getPower(), slot.line());}
-        else if (part == null) {this.addPartList(slot);}
+        else if (part == null) {this.addPartList(slot, previousPanel);}
         else {this.addPartWidgets(part);}
     }
 
@@ -72,14 +72,6 @@ public class PowerPanel extends SidePanel<PowerScreen>
         {
             this.addNumberField(PowerScreen.text("power.cooldown"), PowerScreen.text("power.cooldown.tooltip"), ComposedPower.COOLDOWN, power.cooldown(), delay -> screen.changePower(other -> other.withCooldown(delay), "power.cooldown"));
         }
-
-        this.addText(PowerScreen.text("power.text"));
-        int fieldHeight = Math.min(80, bottom - 24 - y);
-        MultiLineEditBox field = screen.addRenderableWidget(MultiLineEditBox.builder().setX(x).setY(y).setPlaceholder(new PowerTexts(screen.getTree(), 2).getSentence(power)).build(font, width, fieldHeight, PowerScreen.text("power.text")));
-        field.setCharacterLimit(ComposedPower.TEXT.getMaxLength());
-        field.setValue(power.text());
-        field.setValueListener(text -> screen.changePower(other -> other.withText(text), "power.text"));
-        field.setTooltip(Tooltip.create(PowerScreen.text("power.text.tooltip")));
         this.addButton(PowerScreen.text("power.delete"), bottom - 20, screen::deletePower);
     }
 
@@ -97,14 +89,16 @@ public class PowerPanel extends SidePanel<PowerScreen>
 
     // ----- what can be added -----
 
-    private void addPartList(Slot slot)
+    private void addPartList(Slot slot, @Nullable PowerPanel previousPanel)
     {
-        EditBox field = screen.addRenderableWidget(new SearchField(font, x, y, width, 16, PowerScreen.text("power.search"), "", text -> this.fillPartList(slot, text)).onEnter(() -> {if (firstFoundPart != null) {screen.addPart(firstFoundPart);}}));
+        String search = previousPanel == null ? "" : previousPanel.firstField.getValue();
+        EditBox field = screen.addRenderableWidget(new SearchField(font, x, y, width, 16, PowerScreen.text("power.search"), search, text -> this.fillPartList(slot, text)).onEnter(() -> {if (firstFoundPart != null) {screen.addPart(firstFoundPart);}}));
         this.y += 20;
         if (!slot.isEffect()) {this.addPartTabs(slot);}
         this.partList = this.addList(bottom);
         this.firstField = field;
-        this.fillPartList(slot, "");
+        this.fillPartList(slot, search);
+        if (previousPanel != null) {partList.setScrollAmount(previousPanel.partList.scrollAmount());}
     }
 
     //"as long as..." (conditions) and "as soon as..." (instants)
@@ -238,12 +232,9 @@ public class PowerPanel extends SidePanel<PowerScreen>
     private void addMutationRows(MutationSetting setting)
     {
         List<RowList.Row> rows = new ArrayList<>();
-        for (TreeNode group : screen.getTree().nodes())
+        for (Mutation mutation : screen.getTree().mutations())
         {
-            for (Mutation mutation : group.mutations())
-            {
-                rows.add(new RowList.Row(Component.literal(mutation.name()), () -> this.toggleMutation(setting, mutation.id())).checkBox(() -> this.isChosen(setting, mutation.id())));
-            }
+            rows.add(new RowList.Row(Component.literal(mutation.name()), () -> this.toggleMutation(setting, mutation.id())).icon(TreeCanvas.getIcon(mutation.icon()), TreeCanvas.getColor(mutation)).checkBox(() -> this.isChosen(setting, mutation.id())));
         }
         if (rows.isEmpty()) {rows.add(new RowList.Row(PowerScreen.text("power.no_mutation").withStyle(ChatFormatting.GRAY), null));}
         this.addRows(rows);

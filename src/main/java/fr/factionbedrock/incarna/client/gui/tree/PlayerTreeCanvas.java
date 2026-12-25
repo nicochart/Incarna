@@ -12,7 +12,6 @@ import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.stream.Stream;
 
 //The tree with what the player has (green), what they can take now (blinking), and what the selected choice would cost (red)
 public class PlayerTreeCanvas extends TreeCanvas
@@ -25,7 +24,7 @@ public class PlayerTreeCanvas extends TreeCanvas
 
     private PlayerChoices choices;
     private Set<Integer> closedPaths;
-    private final Set<Integer> freeIds = new HashSet<>(); //starting points and mutations that can be taken without losing anything
+    private final Set<Integer> freeIds = new HashSet<>(); //the boxes that can be taken without losing anything
     @Nullable private PlayerChoices.Crossing crossing;
     private int flashingNodeId = 0;
     private long flashStart;
@@ -41,9 +40,7 @@ public class PlayerTreeCanvas extends TreeCanvas
         this.freeIds.clear();
         for (TreeNode node : tree.nodes())
         {
-            if (choices.getCrossings(node).isEmpty() || this.getCost(node) > 0) {continue;}
-            Stream<Integer> ids = node.isStart() ? Stream.of(node.id()) : node.mutations().stream().map(Mutation::id);
-            ids.filter(id -> choices.getObstacle(id) == null).forEach(freeIds::add);
+            if (choices.getObstacle(node.id()) == null && this.getCost(node) == 0) {freeIds.add(node.id());}
         }
     }
 
@@ -65,7 +62,7 @@ public class PlayerTreeCanvas extends TreeCanvas
     }
 
     private boolean isLost(TreeNode node) {return crossing != null && crossing.lostNodes().contains(node);}
-    @Override protected int getRank(Mutation mutation) {return choices.getProgress().getRank(mutation.id());}
+    @Override protected int getRank(TreeNode group) {return choices.getProgress().getRank(group.id());}
 
     @Override protected PathStyle getPathStyle(TreePath path, int selectedId, Target hovered)
     {
@@ -84,27 +81,14 @@ public class PlayerTreeCanvas extends TreeCanvas
         else if (freeIds.contains(node.id())) {this.drawBoxOutline(graphics, node, blinkingColor);}
         super.drawNode(graphics, node, selectedId, hovered);
 
-        PlayerProgress progress = choices.getProgress();
         ScreenRectangle box = this.getBox(node);
-        boolean isOwned = progress.owns(node);
-        for (int i = 0; i < node.mutations().size(); i++)
-        {
-            int id = node.mutations().get(i).id();
-            ScreenRectangle slot = this.getSlot(node, i);
-            boolean isFree = freeIds.contains(id);
-            if (isOwned && !isFree && progress.getRank(id) == 0) {graphics.fill(slot.left() + 1, slot.top() + 1, slot.right() - 1, slot.bottom() - 1, ARGB.color(150, BOX_COLOR));}
-            if (id != selectedId && id != hovered.id() && (isFree || progress.getRank(id) > 0)) {graphics.outline(slot.left(), slot.top(), SLOT_SIZE, SLOT_SIZE, isFree ? blinkingColor : OWNED_COLOR);}
-        }
-
-        if (this.isLost(node)) {this.drawBadge(graphics, box, null, "-" + this.countLevels(node), CUT_COLOR);}
-        else if (isOwned) {this.drawBadge(graphics, box, CHECK_SPRITE, "", OWNED_COLOR);}
+        if (this.isLost(node)) {this.drawBadge(graphics, box, null, "-" + (node.isStart() ? 1 : this.getRank(node)), CUT_COLOR);}
+        else if (choices.getProgress().owns(node)) {this.drawBadge(graphics, box, CHECK_SPRITE, "", OWNED_COLOR);}
         else if (choices.getCrossings(node).isEmpty()) {fillRounded(graphics, box.left(), box.top(), box.right(), box.bottom(), 2, ARGB.color(150, BACKGROUND_COLOR));}
         else if (this.getCost(node) > 0) {this.drawBadge(graphics, box, null, "-" + this.getCost(node), CUT_COLOR);}
         else if (!choices.getCrossings(node).getFirst().cutPaths().isEmpty()) {this.drawBadge(graphics, box, SCISSORS_SPRITE, "", PATH_COLOR);}
         if (node.id() == flashingNodeId) {this.drawFlash(graphics, box);}
     }
-
-    private int countLevels(TreeNode node) {return node.isStart() ? 1 : node.mutations().stream().mapToInt(this::getRank).sum();}
 
     //on the top right corner of a box, with an image or a text
     private void drawBadge(GuiGraphicsExtractor graphics, ScreenRectangle box, @Nullable Identifier sprite, String text, int color)
