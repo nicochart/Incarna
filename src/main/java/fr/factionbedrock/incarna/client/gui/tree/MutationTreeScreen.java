@@ -5,6 +5,7 @@ import fr.factionbedrock.incarna.client.gui.power.PowerListScreen;
 import fr.factionbedrock.incarna.packet.MutationTreeC2SData;
 import fr.factionbedrock.incarna.power.composed.ComposedPower;
 import fr.factionbedrock.incarna.tree.*;
+import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,7 +23,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
@@ -31,20 +34,23 @@ public class MutationTreeScreen extends TreeScreen
 {
     public enum Tool {NONE, ADD_START, ADD_GROUP, ADD_PATH, CUT_PATHS}
     private enum Drag {NONE, VIEW, BOX, PATH, MUTATION}
+    private record UnsavedTree(MutationTree tree, MutationTree baseTree) {}
 
+    public static final Component NO_RIGHTS = text("hint.no_rights").withColor(TreeCanvas.CUT_COLOR);
     private static final int WIDTH_FOR_LARGE_BUTTONS = 390; //in the toolbar
 
     //a new starting point takes the first one that isn't used yet
     private static final List<DyeColor> START_COLORS = List.of(DyeColor.LIME, DyeColor.ORANGE, DyeColor.PURPLE, DyeColor.LIGHT_BLUE, DyeColor.YELLOW, DyeColor.RED, DyeColor.PINK, DyeColor.CYAN);
 
-    //kept if something else than the player closes the screen (death for example)
-    @Nullable private static MutationTree unsavedTree;
+    //for each world, what the server hasn't saved. Kept if something else than the player closes the screen (death, lost connection)
+    private static final Map<Long, UnsavedTree> UNSAVED_TREES = new HashMap<>();
+    private static long worldSeed; //the address of a server can change, not its seed
 
     private final TreeHistory history;
     private TreeChecker checker;
     private MutationTree savedTree = ServerLoadedTree.TREE;
+    private MutationTree baseTree; //the saved tree when the changes began. If savedTree is another one, someone else has saved it
     @Nullable private MutationTree sentTree;
-    private boolean savedBySomeoneElse = false;
 
     private TreePanel panel;
     private Button undoButton, redoButton, saveButton;
@@ -60,7 +66,9 @@ public class MutationTreeScreen extends TreeScreen
     {
         super(new TreeCanvas(true));
         wasEditing = true;
-        this.history = new TreeHistory(unsavedTree != null ? unsavedTree : savedTree);
+        UnsavedTree unsavedTree = UNSAVED_TREES.getOrDefault(worldSeed, new UnsavedTree(savedTree, savedTree));
+        this.history = new TreeHistory(unsavedTree.tree());
+        this.baseTree = unsavedTree.baseTree();
         this.onTreeChanged();
     }
 
@@ -72,11 +80,18 @@ public class MutationTreeScreen extends TreeScreen
         this.select(this.getTree().getNode(selectedId) == null ? 0 : selectedId);
     }
 
-    //nothing is kept from the previous world
-    public static void onJoinWorld()
+    public static void onJoinWorld(long seed)
     {
-        unsavedTree = null;
+        worldSeed = seed;
         wasEditing = false;
+    }
+
+    public static boolean hasUnsavedTree() {return UNSAVED_TREES.containsKey(worldSeed);}
+
+    //the answer of the server can arrive after the screen is closed
+    public static void onTreeReceived()
+    {
+        if (hasUnsavedTree() && UNSAVED_TREES.get(worldSeed).tree().equals(ServerLoadedTree.TREE)) {UNSAVED_TREES.remove(worldSeed);}
     }
 
     @Override public MutationTree getTree() {return history.getTree();}
@@ -469,10 +484,16 @@ public class MutationTreeScreen extends TreeScreen
         canvas.drawNodes(graphics, shownId, target);
         if (canvas.contains(mouseX, mouseY)) {this.drawTool(graphics, mouseX, mouseY);}
 
+        this.updateButtons(undoButton, redoButton, saveButton);
+    }
+
+    public void updateButtons(Button undoButton, Button redoButton, Button saveButton)
+    {
+        boolean hasUnsavedChanges = this.hasUnsavedChanges();
         undoButton.active = this.canUndo();
         redoButton.active = this.canRedo();
-        saveButton.active = this.hasUnsavedChanges();
-        saveButton.setMessage(text(saveButton.active ? "save" : "saved"));
+        saveButton.active = hasUnsavedChanges && this.canSave();
+        saveButton.setMessage(text(hasUnsavedChanges ? "save" : "saved"));
     }
 
     private void drawNewPath(GuiGraphicsExtractor graphics, int mouseX, int mouseY)
@@ -494,6 +515,7 @@ public class MutationTreeScreen extends TreeScreen
 
     @Override protected Component getHint(TreeCanvas.Target target, int mouseX, int mouseY)
     {
+        if (!this.canSave()) {return NO_RIGHTS;}
         TreeNode node = canvas.getNodeAt(mouseX, mouseY);
         if (newPathNodeId != 0 && node != null && node.id() != newPathNodeId && !this.canAddPath(newPathNodeId, node.id())) {return text(this.getTree().areLinked(newPathNodeId, node.id()) ? "hint.already_linked" : "hint.two_starts");}
         return text(switch (tool)
@@ -522,32 +544,34 @@ public class MutationTreeScreen extends TreeScreen
     // ----- saving -----
 
     public boolean hasUnsavedChanges() {return !this.getTree().equals(savedTree);}
+    public boolean canSave() {return PlayerHelper.canEditMutationTree(this.minecraft.player);} //the rights can be lost while editing
 
     @Override public void tick()
     {
         if (savedTree == ServerLoadedTree.TREE) {return;}
 
         //the tree of the world has changed : saved by this player, or by someone else
-        boolean hadUnsavedChanges = this.hasUnsavedChanges();
+        boolean hadUnsavedChanges = this.hasUnsavedChanges(), isMine = ServerLoadedTree.TREE.equals(sentTree);
         this.savedTree = ServerLoadedTree.TREE;
-        if (savedTree.equals(sentTree)) {this.sentTree = null;}
-        else if (hadUnsavedChanges) {this.savedBySomeoneElse = this.hasUnsavedChanges();}
-        else
+        if (isMine) {this.sentTree = null;}
+        else if (!hadUnsavedChanges)
         {
             history.reset(savedTree);
             this.onUndoOrRedo();
         }
+        if (isMine || !this.hasUnsavedChanges()) {this.baseTree = savedTree;}
     }
 
     public void save(Runnable then)
     {
         if (!this.hasUnsavedChanges()) {return;}
-        if (savedBySomeoneElse)
+        this.tick(); //the tree of the world may have changed while a question was asked
+        if (!savedTree.equals(baseTree))
         {
             Screen previousScreen = this.minecraft.gui.screen() instanceof EditorSubScreen subScreen ? subScreen : this;
             this.minecraft.gui.setScreen(new ConfirmScreen(replace ->
             {
-                this.savedBySomeoneElse = !replace;
+                if (replace) {this.baseTree = savedTree;}
                 this.minecraft.gui.setScreen(previousScreen);
                 if (replace) {this.save(then);}
             }, text("replace"), text("replace.question"), text("replace.confirm"), CommonComponents.GUI_CANCEL));
@@ -563,23 +587,29 @@ public class MutationTreeScreen extends TreeScreen
 
     private void leave(Supplier<Screen> nextScreen)
     {
-        if (this.hasUnsavedChanges()) {this.minecraft.gui.setScreen(new UnsavedChangesScreen(nextScreen));}
-        else {this.open(nextScreen);}
+        this.minecraft.gui.setScreen(this.hasUnsavedChanges() ? new UnsavedChangesScreen(nextScreen, this.canSave()) : nextScreen.get());
     }
 
-    private void open(Supplier<Screen> nextScreen)
+    //what is kept stays in UNSAVED_TREES until the server has saved it
+    private void leave(Supplier<Screen> nextScreen, boolean keepChanges, boolean canSave)
     {
-        this.minecraft.gui.setScreen(nextScreen.get());
-        unsavedTree = null;
+        if (!keepChanges) {UNSAVED_TREES.remove(worldSeed);}
+        if (keepChanges && canSave) {this.save(() -> this.minecraft.gui.setScreen(nextScreen.get()));}
+        else {this.minecraft.gui.setScreen(nextScreen.get());}
     }
 
-    @Override public void removed() {unsavedTree = this.hasUnsavedChanges() ? this.getTree() : null;}
+    @Override public void removed()
+    {
+        if (this.hasUnsavedChanges()) {UNSAVED_TREES.put(worldSeed, new UnsavedTree(this.getTree(), baseTree));}
+        else {UNSAVED_TREES.remove(worldSeed);}
+    }
 
+    //without the rights, the changes can only wait for them
     private class UnsavedChangesScreen extends ConfirmScreen
     {
-        public UnsavedChangesScreen(Supplier<Screen> nextScreen)
+        public UnsavedChangesScreen(Supplier<Screen> nextScreen, boolean canSave)
         {
-            super(save -> {if (save) {MutationTreeScreen.this.save(() -> MutationTreeScreen.this.open(nextScreen));} else {MutationTreeScreen.this.open(nextScreen);}}, text("unsaved"), text("unsaved.question"), text("save"), text("unsaved.forget"));
+            super(keepChanges -> MutationTreeScreen.this.leave(nextScreen, keepChanges, canSave), text("unsaved"), text(canSave ? "unsaved.question" : "unsaved.no_rights"), text(canSave ? "save" : "unsaved.keep"), text(canSave ? "unsaved.forget" : "unsaved.discard"));
         }
 
         @Override protected void addButtons(LinearLayout buttons)

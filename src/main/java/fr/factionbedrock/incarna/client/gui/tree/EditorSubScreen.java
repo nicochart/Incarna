@@ -107,13 +107,10 @@ public abstract class EditorSubScreen extends PanelScreen
     @Override protected void drawContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY)
     {
         graphics.fill(0, TOOLBAR_HEIGHT, this.width - this.getPanelWidth(), this.height, AREA_COLOR);
-        FormattedCharSequence hint = this.font.split(this.getHint(), this.width - this.getPanelWidth() - 8).getFirst();
+        FormattedCharSequence hint = this.font.split(treeScreen.canSave() ? this.getHint() : MutationTreeScreen.NO_RIGHTS, this.width - this.getPanelWidth() - 8).getFirst();
         graphics.fill(0, this.height - 13, this.font.width(hint) + 8, this.height, BAR_COLOR);
         graphics.text(this.font, hint, 4, this.height - 10, HINT_COLOR, false);
 
-        undoButton.active = treeScreen.canUndo();
-        redoButton.active = treeScreen.canRedo();
-        saveButton.active = treeScreen.hasUnsavedChanges();
-        saveButton.setMessage(text(saveButton.active ? "save" : "saved"));
+        treeScreen.updateButtons(undoButton, redoButton, saveButton);
     }
 }

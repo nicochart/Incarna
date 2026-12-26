@@ -35,11 +35,11 @@ public abstract class TreeScreen extends PanelScreen
         this.canvas = canvas;
     }
 
-    //a creator finds the screen they have used last. A tree without starting point has to be edited first
+    //a creator finds the screen they have used last, or what they haven't saved. A tree without starting point has to be edited first
     public static TreeScreen create(Player player)
     {
         boolean canEdit = PlayerHelper.canEditMutationTree(player);
-        return canEdit && (wasEditing || ServerLoadedTree.TREE.getStarts().isEmpty()) ? new MutationTreeScreen() : new PlayerTreeScreen();
+        return canEdit && (wasEditing || MutationTreeScreen.hasUnsavedTree() || ServerLoadedTree.TREE.getStarts().isEmpty()) ? new MutationTreeScreen() : new PlayerTreeScreen();
     }
 
     public abstract MutationTree getTree();

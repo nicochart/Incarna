@@ -4,6 +4,7 @@ import fr.factionbedrock.incarna.client.gui.power.PowerValues;
 import fr.factionbedrock.incarna.client.gui.tree.MutationTreeScreen;
 import fr.factionbedrock.incarna.client.gui.tree.PlayerTreeScreen;
 import fr.factionbedrock.incarna.config.ServerLoadedConfig;
+import fr.factionbedrock.incarna.mixin.BiomeManagerAccessor;
 import fr.factionbedrock.incarna.packet.FunctionListS2CData;
 import fr.factionbedrock.incarna.packet.IncarnaData;
 import fr.factionbedrock.incarna.packet.IncarnaS2CSynchData;
@@ -28,7 +29,12 @@ public class IncarnaClientNetworking
             }
         });
 
-        ClientPlayNetworking.registerGlobalReceiver(MutationTreeS2CData.ID, (payload, context) -> ServerLoadedTree.TREE = payload.tree());
+        ClientPlayNetworking.registerGlobalReceiver(MutationTreeS2CData.ID, (payload, context) ->
+        {
+            ServerLoadedTree.TREE = payload.tree();
+            MutationTreeScreen.onTreeReceived();
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(FunctionListS2CData.ID, (payload, context) -> PowerValues.functions = payload.functions());
 
         ClientPlayNetworking.registerGlobalReceiver(IncarnaData.ID, (payload, context) ->
@@ -37,12 +43,12 @@ public class IncarnaClientNetworking
         });
         ClientTickEvents.END_CLIENT_TICK.register(PlayerTreeScreen::openIfRequested);
 
-        //nothing is kept from the previous world
+        //nothing is kept from the previous world, except what isn't saved in it
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
         {
             ServerLoadedTree.TREE = MutationTree.EMPTY;
             PowerValues.functions = List.of();
-            MutationTreeScreen.onJoinWorld();
+            MutationTreeScreen.onJoinWorld(((BiomeManagerAccessor) client.level.getBiomeManager()).incarna$getSeed());
             PlayerTreeScreen.requestOpening(false);
         });
     }

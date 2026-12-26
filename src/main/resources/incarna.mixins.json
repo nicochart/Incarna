@@ -24,7 +24,8 @@
 		"PlayerUseOnEntityMixin"
 	],
 	"client": [
-		"OverridePlayerSkinMixin"
+		"OverridePlayerSkinMixin",
+		"BiomeManagerAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

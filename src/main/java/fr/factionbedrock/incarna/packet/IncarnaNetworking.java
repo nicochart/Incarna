@@ -1,10 +1,13 @@
 package fr.factionbedrock.incarna.packet;
 
+import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.tree.MutationTreeSavedData;
 import fr.factionbedrock.incarna.util.PlayerHelper;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 public class IncarnaNetworking
@@ -56,6 +59,7 @@ public class IncarnaNetworking
                     if (!hadStarts && player != context.player()) {PlayerHelper.proposeStartingPoint(player);}
                 }
             }
+            else {context.player().sendSystemMessage(Component.translatable("message." + Incarna.MOD_ID + ".tree_not_saved").withStyle(ChatFormatting.RED));}
         });
     }
 }
