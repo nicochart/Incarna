@@ -35,14 +35,15 @@ public class IncarnaPowers
     public static IncarnaPower HEAL_IN_WATER = register("heal_in_water", new HealOrDamageOverTimePower(1.0F, (modifierInfo) -> {return 0.5F * levelScaler_1_3(modifierInfo.level()) * (float)modifierInfo.baseModifierValue();}, (player) -> {return player.isInWater();}).hasRanks(true));
     public static IncarnaPower DAMAGE_IN_WATER = register("damage_in_water", new HealOrDamageOverTimePower(-1.0F, (modifierInfo) -> {return 0.5F * levelScaler_1_3(modifierInfo.level()) * (float)modifierInfo.baseModifierValue();}, (player) -> {return player.isInWater();}).hasRanks(true));
     public static IncarnaPower DAMAGE_IN_NETHER = register("damage_in_nether", new HealOrDamageOverTimePower(-1.0F, (modifierInfo) -> {return 0.5F * levelScaler_1_3(modifierInfo.level()) * (float)modifierInfo.baseModifierValue();}, (player) -> {return player.level().dimensionTypeRegistration().is(BuiltinDimensionTypes.NETHER);}).hasRanks(true));
-    public static IncarnaPower FIRE_RESISTANCE_ABILITY = register("fire_resistance_ability", new StatusEffectAbilityPower((level) -> new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 300, 0)));
-    public static IncarnaPower SLOW_FALLING_ABILITY = register("slow_falling_ability", new StatusEffectAbilityPower((level) -> new MobEffectInstance(MobEffects.SLOW_FALLING, 300, levelScaler_0_2(level))));
-    public static IncarnaPower SPEED_ABILITY = register("speed_ability", new StatusEffectAbilityPower((level) -> new MobEffectInstance(MobEffects.SPEED, 300, levelScaler_0_2(level))).hasRanks(true));
+    public static IncarnaPower FIRE_RESISTANCE_ABILITY = register("fire_resistance_ability", new StatusEffectAbilityPower(Items.MAGMA_CREAM, (level) -> new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 300, 0)));
+    public static IncarnaPower SLOW_FALLING_ABILITY = register("slow_falling_ability", new StatusEffectAbilityPower(Items.PHANTOM_MEMBRANE, (level) -> new MobEffectInstance(MobEffects.SLOW_FALLING, 300, levelScaler_0_2(level))));
+    public static IncarnaPower SPEED_ABILITY = register("speed_ability", new StatusEffectAbilityPower(Items.SUGAR, (level) -> new MobEffectInstance(MobEffects.SPEED, 300, levelScaler_0_2(level))).hasRanks(true));
     public static IncarnaPower THROW_ENDERPEARL_ABILITY = register("throw_enderpearl_ability", new ThrowEnderPearlAbilityPower());
     public static IncarnaPower TELEPORT_ON_PROJECTILE_DAMAGE = register("teleport_on_projectile_damage", new TeleportOnProjectileHitOrDeflectPower(projectile -> {return projectile instanceof AbstractArrow || projectile instanceof ThrowableProjectile && !(projectile instanceof AbstractThrownPotion);}));
 
     public static IncarnaPower register(String name, IncarnaPower power)
     {
+        power.setName(name);
         POWER_NAMES.put(name, power);
         return power;
     }

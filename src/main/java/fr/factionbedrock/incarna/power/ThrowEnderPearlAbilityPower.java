@@ -12,7 +12,7 @@ public class ThrowEnderPearlAbilityPower extends AbilityPower
 {
     public ThrowEnderPearlAbilityPower() {this((player) -> true);}
 
-    public ThrowEnderPearlAbilityPower(Function<ServerPlayer, Boolean> canTick) {super(canTick);}
+    public ThrowEnderPearlAbilityPower(Function<ServerPlayer, Boolean> canTick) {super(Items.ENDER_PEARL, canTick);}
 
     @Override protected void tick(ServerPlayer player, int level)
     {

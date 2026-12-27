@@ -3,19 +3,20 @@ package fr.factionbedrock.incarna.power;
 import java.util.function.Function;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.item.Item;
 
 public class StatusEffectAbilityPower extends AbilityPower
 {
     private final Function<Integer, MobEffectInstance> levelToEffectInstance;
 
-    public StatusEffectAbilityPower(Function<Integer, MobEffectInstance> levelToEffectInstance)
+    public StatusEffectAbilityPower(Item icon, Function<Integer, MobEffectInstance> levelToEffectInstance)
     {
-        this(levelToEffectInstance, (player) -> true);
+        this(icon, levelToEffectInstance, (player) -> true);
     }
 
-    public StatusEffectAbilityPower(Function<Integer, MobEffectInstance> levelToEffectInstance, Function<ServerPlayer, Boolean> canTick)
+    public StatusEffectAbilityPower(Item icon, Function<Integer, MobEffectInstance> levelToEffectInstance, Function<ServerPlayer, Boolean> canTick)
     {
-        super(canTick);
+        super(icon, canTick);
         this.levelToEffectInstance = levelToEffectInstance;
     }
 

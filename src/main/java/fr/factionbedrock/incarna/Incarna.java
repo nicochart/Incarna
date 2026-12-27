@@ -1,6 +1,7 @@
 package fr.factionbedrock.incarna;
 
 import fr.factionbedrock.incarna.client.IncarnaClient;
+import fr.factionbedrock.incarna.client.gui.AbilityHud;
 import fr.factionbedrock.incarna.client.packet.IncarnaClientNetworking;
 import fr.factionbedrock.incarna.client.registry.IncarnaKeyBinds;
 import fr.factionbedrock.incarna.config.IncarnaConfig;
@@ -31,7 +32,6 @@ public class Incarna implements ModInitializer, ClientModInitializer
 		IncarnaBlocks.load();
 		IncarnaItems.load();
 		IncarnaBlockEntities.load();
-		IncarnaMobEffects.load();
 		IncarnaTrackedData.load();
 		IncarnaAttachments.load();
 		PlayerEvents.registerUseItemCallback();
@@ -45,6 +45,7 @@ public class Incarna implements ModInitializer, ClientModInitializer
 	{
 		IncarnaClient.registerBlockEntityRenderers();
 		IncarnaKeyBinds.registerKeybindsAndPressedInteractions();
+		AbilityHud.register();
 		IncarnaClientNetworking.registerClientReceiver();
 	}
 

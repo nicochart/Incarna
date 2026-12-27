@@ -49,6 +49,8 @@ public record ComposedPower(int id, String name, List<List<PowerPart>> lines, Li
 
     public static ComposedPower create(int id) {return new ComposedPower(id, "", List.of(), List.of(), 0, 0);}
 
+    public static int toTicks(double seconds) {return seconds == 0 ? 0 : Math.max(1, (int) Math.round(seconds * 20));}
+
     @Nullable private static PartType getConditionOrInstant(String name)
     {
         PartType condition = IncarnaPowerConditions.CONDITION_NAMES.get(name);

@@ -5,8 +5,9 @@ import fr.factionbedrock.incarna.choice.IncarnaChoice;
 import fr.factionbedrock.incarna.choice.IncarnaSpecie;
 import fr.factionbedrock.incarna.choice.IncarnaTeam;
 import fr.factionbedrock.incarna.config.ServerLoadedConfig;
-import fr.factionbedrock.incarna.power.AbilityPower;
 import fr.factionbedrock.incarna.power.IncarnaPower;
+import fr.factionbedrock.incarna.power.PlayerAbility;
+import fr.factionbedrock.incarna.power.PowerCooldown;
 import fr.factionbedrock.incarna.power.composed.ComposedPower;
 import fr.factionbedrock.incarna.power.composed.InstantInfo;
 import fr.factionbedrock.incarna.power.composed.PlayerComposedPowers;
@@ -27,8 +28,8 @@ import net.minecraft.server.permissions.Permissions;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
 
 public class PlayerHelper
 {
@@ -152,26 +153,48 @@ public class PlayerHelper
     //true if cheats are enabled for this player
     public static boolean canEditMutationTree(Player player) {return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);}
 
-    public static boolean canUseAbility(Player player) {return !player.hasEffect(IncarnaMobEffects.ABILITY_COOLDOWN) && hasAbility(player);}
-    public static boolean hasAbility(Player player) {return hasPowerAbility(player) || getComposedPowersFrom(player).stream().anyMatch(power -> power.hasInstant(IncarnaPowerInstants.ABILITY));}
-    private static boolean hasPowerAbility(Player player) {return getPlayerSpecies(player).hasAbility() || getAllPowersFrom(player).keySet().stream().anyMatch(power -> power instanceof AbilityPower);}
+    //the species, then each mutation that has a power for the ability key
+    public static List<PlayerAbility> getAbilities(Player player)
+    {
+        List<PlayerAbility> abilities = new ArrayList<>();
+        IncarnaSpecie playerSpecies = getPlayerSpecies(player);
+        if (playerSpecies.hasAbility()) {abilities.add(PlayerAbility.of(playerSpecies));}
+
+        MutationTree tree = getMutationTree(player);
+        Map<Integer, Integer> mutations = getPlayerProgress(player).getMutations(tree);
+        tree.mutations().stream().filter(mutation -> mutations.containsKey(mutation.id())).map(mutation -> PlayerAbility.of(tree, mutation, mutations.get(mutation.id()))).forEach(abilities::add);
+        abilities.removeIf(Objects::isNull);
+        return abilities;
+    }
+
+    //the first one if the player hasn't chosen, or doesn't have it anymore. Null if there is none
+    @Nullable public static PlayerAbility getChosenAbility(Player player) {return getChosenAbility(player, getAbilities(player));}
+
+    @Nullable public static PlayerAbility getChosenAbility(Player player, List<PlayerAbility> abilities)
+    {
+        int chosenId = player.getAttachedOrElse(IncarnaAttachments.CHOSEN_ABILITY, 0);
+        return abilities.stream().filter(ability -> ability.id() == chosenId).findFirst().orElse(abilities.isEmpty() ? null : abilities.getFirst());
+    }
+
+    public static boolean canUseAbility(Player player)
+    {
+        PlayerAbility ability = getChosenAbility(player);
+        return ability != null && player.isAlive() && !player.isSpectator() && ability.getCooldown(player).isOver();
+    }
 
     public static void onPlayerUseAbility(ServerPlayer player)
     {
-        PlayerHelper.getAllPowersFrom(player).forEach((power, level) ->
+        PlayerAbility ability = getChosenAbility(player);
+        player.setAttached(IncarnaAttachments.CHOSEN_ABILITY, ability.id()); //another ability won't take its place
+        ability.powers().forEach(power ->
         {
-            if (power instanceof AbilityPower abilityPower)
-            {
-                abilityPower.tryTick(player, level);
-            }
+            power.tryTick(player, ability.level());
+            PowerCooldown.start(player, power);
         });
-        IncarnaSpecie playerSpecie = PlayerHelper.getPlayerSpecies(player);
-        IncarnaHelper.runFunction(player, "ability/" + playerSpecie.name());
+        if (ability.mutation() == null) {IncarnaHelper.runFunction(player, "ability/" + getPlayerSpecies(player).name());}
 
-        //each composed ability has its own cooldown : the key works again as soon as one of them is ready
-        List<ComposedPower> composedAbilities = PlayerComposedPowers.happen(player, IncarnaPowerInstants.ABILITY, InstantInfo.NOTHING);
-        int cooldown = hasPowerAbility(player) ? 600 : composedAbilities.stream().mapToInt(power -> (int) Math.ceil(power.cooldown() * 20)).min().orElse(0);
-        if (cooldown > 0) {player.addEffect(new MobEffectInstance(IncarnaMobEffects.ABILITY_COOLDOWN, cooldown));}
+        boolean hasAnswer = PlayerComposedPowers.happen(player, IncarnaPowerInstants.ABILITY, InstantInfo.NOTHING, ability.composedPowers()::contains);
+        if (ability.powers().isEmpty() && !hasAnswer) {player.sendOverlayMessage(Component.translatable("message." + Incarna.MOD_ID + ".ability_conditions"));}
     }
 
     public static boolean hasMutation(Player player, int mutationId)
@@ -230,6 +253,8 @@ public class PlayerHelper
     {
         player.setAttached(IncarnaAttachments.PLAYER_PROGRESS, PlayerProgress.NEW);
         player.removeAttached(IncarnaAttachments.VISITED_BIOMES);
+        player.removeAttached(IncarnaAttachments.POWER_USES);
+        player.removeAttached(IncarnaAttachments.CHOSEN_ABILITY);
     }
 
     public static void resetPlayerChoices(Player player)

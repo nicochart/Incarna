@@ -1,6 +1,7 @@
 package fr.factionbedrock.incarna.power.composed;
 
 import fr.factionbedrock.incarna.Incarna;
+import fr.factionbedrock.incarna.power.PowerCooldown;
 import fr.factionbedrock.incarna.power.composed.effect.EffectType;
 import fr.factionbedrock.incarna.registry.IncarnaAttachments;
 import fr.factionbedrock.incarna.registry.IncarnaPowerEffects;
@@ -18,8 +19,9 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
-//What the composed powers are doing to a player, on the server. It isn't saved : everything starts again when the player comes back
+//What the composed powers are doing to a player, on the server. It isn't saved : everything but the cooldowns starts again when the player comes back
 public class PlayerComposedPowers
 {
     private static boolean areEffectsRunning = false; //what an effect does never makes another power work, otherwise two powers could answer each other forever
@@ -108,7 +110,7 @@ public class PlayerComposedPowers
         if (!running.isActive) {this.changeLastingEffects(running, List.of());}
         else if (!wasActive || mustRepeat)
         {
-            running.nextDraw = player.tickCount + toTicks(power.getRepeatDelay());
+            running.nextDraw = player.tickCount + ComposedPower.toTicks(power.getRepeatDelay());
             List<IdentifiedEffect> effects = running.draw(player.getRandom());
             this.changeLastingEffects(running, effects.stream().filter(effect -> effect.type().isLasting(effect.part())).toList());
             effects.stream().filter(effect -> !effect.type().isLasting(effect.part())).forEach(effect -> waitingEffects.add(new WaitingEffect(effect, InstantInfo.NOTHING)));
@@ -174,20 +176,22 @@ public class PlayerComposedPowers
         finally {areEffectsRunning = false;}
     }
 
-    //Something has happened. Returns the powers that answer.
+    public static void happen(ServerPlayer player, InstantType type, InstantInfo info) {happen(player, type, info, power -> true);}
+
+    //Something has happened. Returns true if one of these powers answers.
     //The powers that can cancel have already answered, in isPrevented
-    public static List<ComposedPower> happen(ServerPlayer player, InstantType type, InstantInfo info)
+    public static boolean happen(ServerPlayer player, InstantType type, InstantInfo info, Predicate<ComposedPower> filter)
     {
-        List<ComposedPower> answers = new ArrayList<>();
-        if (areEffectsRunning || player.isSpectator()) {return answers;}
+        if (areEffectsRunning || player.isSpectator()) {return false;}
         PlayerComposedPowers composedPowers = of(player);
+        boolean hasAnswer = false;
         for (RunningPower power : composedPowers.powers)
         {
-            if (type.isCancellable() && power.power.cancels() || !power.isReady(player) || !composedPowers.isConcerned(power, type, info)) {continue;}
+            if (type.isCancellable() && power.power.cancels() || !filter.test(power.power) || !power.isReady(player) || !composedPowers.isConcerned(power, type, info)) {continue;}
             composedPowers.answer(power, info);
-            answers.add(power.power);
+            hasAnswer = true;
         }
-        return answers;
+        return hasAnswer;
     }
 
     //something is about to happen. Returns true if a power cancels it
@@ -220,7 +224,7 @@ public class PlayerComposedPowers
 
     private List<IdentifiedEffect> answer(RunningPower running, InstantInfo info)
     {
-        running.cooldownEnd = player.tickCount + toTicks(running.power.cooldown());
+        PowerCooldown.start(player, running.power);
         List<IdentifiedEffect> effects = running.draw(player.getRandom());
         effects.forEach(effect -> waitingEffects.add(new WaitingEffect(effect, info)));
         return effects;
@@ -239,8 +243,6 @@ public class PlayerComposedPowers
         if (!actions.equals(player.getAttachedOrElse(IncarnaAttachments.CANCELLED_ACTIONS, List.of()))) {player.setAttached(IncarnaAttachments.CANCELLED_ACTIONS, List.copyOf(actions));}
     }
 
-    private static int toTicks(double seconds) {return seconds == 0 ? 0 : Math.max(1, (int) Math.round(seconds * 20));}
-
     private record IdentifiedEffect(PowerPart part, Identifier id) {public EffectType type() {return (EffectType) part.type();}}
     private record WaitingEffect(IdentifiedEffect effect, InstantInfo info) {}
     private record TimedEffect(PowerPart part, int end) {public EffectType type() {return (EffectType) part.type();}}
@@ -251,14 +253,13 @@ public class PlayerComposedPowers
         private boolean isActive = false;
         private List<IdentifiedEffect> lastingEffects = List.of();
         private int nextDraw = 0;
-        private int cooldownEnd = 0;
         @Nullable private InstantType attemptType;
         private int attemptEnd = 0;
         private boolean isAttemptCancelled = false;
 
         private RunningPower(ComposedPower power) {this.power = power;}
 
-        private boolean isReady(ServerPlayer player) {return player.tickCount >= cooldownEnd;}
+        private boolean isReady(ServerPlayer player) {return PowerCooldown.of(player, power).isOver();}
         private Identifier createId(String effect) {return Incarna.id("composed/" + power.id() + "/" + effect);}
         private boolean owns(Identifier effectId) {return effectId.getPath().startsWith("composed/" + power.id() + "/");}
 

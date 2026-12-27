@@ -33,6 +33,19 @@ public class IncarnaAttachments
     //not saved, and only on the server
     public static final AttachmentType<PlayerComposedPowers> COMPOSED_POWERS = AttachmentRegistry.create(Incarna.id("composed_powers"));
 
+    //when each power that has a cooldown has been used for the last time, in ticks of the world. The key is the name of the power, or the id of a composed one
+    private static final Codec<Map<String, Long>> USES_CODEC = Codec.unboundedMap(Codec.STRING, Codec.LONG);
+    public static final AttachmentType<Map<String, Long>> POWER_USES = AttachmentRegistry.create(Incarna.id("power_uses"), builder -> builder
+            .persistent(USES_CODEC)
+            .copyOnDeath()
+            .syncWith(ByteBufCodecs.fromCodec(USES_CODEC), AttachmentSyncPredicate.targetOnly()));
+
+    //the mutation that is used with the ability key, or 0 for the species. It may be lost since : see PlayerHelper.getChosenAbility
+    public static final AttachmentType<Integer> CHOSEN_ABILITY = AttachmentRegistry.create(Incarna.id("chosen_ability"), builder -> builder
+            .persistent(Codec.INT)
+            .copyOnDeath()
+            .syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly()));
+
     //when a player comes back, the game limits their health to 10 hearts before the powers that give more of them work again
     public static final AttachmentType<Float> HEALTH = AttachmentRegistry.create(Incarna.id("health"), builder -> builder
             .persistent(Codec.FLOAT));

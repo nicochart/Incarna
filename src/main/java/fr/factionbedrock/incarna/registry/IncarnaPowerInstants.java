@@ -34,6 +34,9 @@ public class IncarnaPowerInstants
     public static final ChoiceSetting DISTANCE = new ChoiceSetting("distance", "any", "melee", "ranged");
     public static final NumberSetting HEIGHT = new NumberSetting("height", 3, 0, 1000, 1);
 
+    //when the player wants
+    public static final InstantType ABILITY = register("ability", "ability", new InstantType());
+
     //fights
     public static final InstantType HURT = register("fight", "hurt", new InstantType((info, part) -> DAMAGES.matches(part, info.source().typeHolder()) && (isAmongEntities(part, info.other()) || isAmongEntities(part, info.direct())), DAMAGES, ENTITIES).cancellable(DAMAGE_DELAY).withOther());
     public static final InstantType PROJECTILE_HIT = register("fight", "projectile_hit", new InstantType((info, part) -> PROJECTILES.matches(part, info.direct().typeHolder()), PROJECTILES).cancellable(DAMAGE_DELAY).withOther());
@@ -48,7 +51,6 @@ public class IncarnaPowerInstants
     public static final InstantType USE_BLOCK = register("use", "use_block", new InstantType((info, part) -> BLOCKS.matches(part, info.block().typeHolder()), BLOCKS).cancellable(CLICK_DELAY).held());
 
     //movements
-    public static final InstantType ABILITY = register("move", "ability", new InstantType());
     public static final InstantType JUMP = register("move", "jump", new InstantType());
     public static final InstantType LAND = register("move", "land", new InstantType((info, part) -> info.height() >= part.get(HEIGHT), HEIGHT));
     public static final InstantType CHANGE_DIMENSION = register("move", "change_dimension", new InstantType((info, part) -> DIMENSIONS.matches(part, info.dimension()), DIMENSIONS));

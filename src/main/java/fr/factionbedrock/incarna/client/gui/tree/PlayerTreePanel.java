@@ -1,13 +1,16 @@
 package fr.factionbedrock.incarna.client.gui.tree;
 
+import fr.factionbedrock.incarna.Incarna;
 import fr.factionbedrock.incarna.client.gui.LevelGauges;
 import fr.factionbedrock.incarna.client.gui.power.PowerTexts;
+import fr.factionbedrock.incarna.power.PlayerAbility;
 import fr.factionbedrock.incarna.tree.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -110,7 +113,7 @@ public class PlayerTreePanel extends SidePanel<PlayerTreeScreen>
             if (!mutations.isEmpty()) {this.addLine(PlayerTreeScreen.text(isNegative ? "player.suffers" : "player.gains").withColor(isNegative ? TreeCanvas.NEGATIVE_COLOR : TreeCanvas.POSITIVE_COLOR));}
             for (Mutation mutation : mutations)
             {
-                list.addRow(new RowList.Row(Component.literal(mutation.name()), null).icon(TreeCanvas.getIcon(mutation.icon()), TreeCanvas.getColor(mutation)).footer(new PowerTexts(tree, 3).getDescription(mutation).withStyle(ChatFormatting.GRAY)));
+                list.addRow(new RowList.Row(this.getName(mutation), null).icon(TreeCanvas.getIcon(mutation.icon()), TreeCanvas.getColor(mutation)).footer(new PowerTexts(tree, 3).getDescription(mutation).withStyle(ChatFormatting.GRAY)));
             }
         }
     }
@@ -155,6 +158,14 @@ public class PlayerTreePanel extends SidePanel<PlayerTreeScreen>
     {
         int rank = progress.getRank(node.id());
         return node.name() + (rank == 0 || tree.getMaxRank(node) == 1 ? "" : " " + "I".repeat(rank));
+    }
+
+    //with the key to press if it is an ability
+    private Component getName(Mutation mutation)
+    {
+        MutableComponent name = Component.literal(mutation.name());
+        if (PlayerAbility.of(tree, mutation, 1) == null) {return name;}
+        return name.append(Component.literal(" [").append(Component.keybind("key." + Incarna.MOD_ID + ".ability")).append("]").withStyle(ChatFormatting.YELLOW));
     }
 
     // ----- widgets -----

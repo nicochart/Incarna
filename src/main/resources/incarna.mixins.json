@@ -10,8 +10,6 @@
 		"PlayerExperienceMixin",
 		"PlayerAdvancementsMixin",
 		"ExperienceOrbMixin",
-		"MilkBucketFinishUsingMixin",
-		"ClearStatusEffectsMixin",
 		"ProjectileEntityHitOrDeflectMixin",
 		"LivingEntityDamageMixin",
 		"LivingEntityDeathMixin",

@@ -44,7 +44,7 @@ public class RowList extends ObjectSelectionList<RowList.Row>
         this.addEntry(row, Math.max(row.icon == null ? 13 : row.frameColor == 0 ? 18 : 21, row.lines.size() * 9 + 4));
     }
 
-    private static List<FormattedCharSequence> split(Component text, int width, int maxLines)
+    public static List<FormattedCharSequence> split(Component text, int width, int maxLines)
     {
         List<FormattedCharSequence> lines = Minecraft.getInstance().font.split(text, width);
         if (lines.size() <= maxLines) {return lines;}
