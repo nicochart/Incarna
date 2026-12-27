@@ -5,7 +5,6 @@ import fr.factionbedrock.incarna.client.gui.SearchField;
 import fr.factionbedrock.incarna.client.gui.power.PowerScreen;
 import fr.factionbedrock.incarna.client.gui.power.PowerTexts;
 import fr.factionbedrock.incarna.power.composed.ComposedPower;
-import fr.factionbedrock.incarna.registry.IncarnaPowers;
 import fr.factionbedrock.incarna.tree.Mutation;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
@@ -13,7 +12,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 
 import java.util.function.UnaryOperator;
 
@@ -74,7 +72,7 @@ public class MutationScreen extends EditorSubScreen
         this.focusNameField = false;
     }
 
-    //the ticked ones first, then the composed ones, beginning with the last one
+    //the ticked ones first, then the other ones, beginning with the last one
     private void fillPowerList()
     {
         Mutation mutation = this.getMutation();
@@ -85,20 +83,8 @@ public class MutationScreen extends EditorSubScreen
             {
                 if (mutation.composedPowers().contains(power.id()) == isTicked && SearchField.matches(search, () -> PowerTexts.getSearchedText(this.getTree(), power))) {powerList.addRow(this.createRow(power));}
             }
-            for (String power : IncarnaPowers.POWER_NAMES.keySet())
-            {
-                if (mutation.powers().contains(power) == isTicked && SearchField.matches(search, () -> PowerTexts.getPowerName(power).getString() + " " + PowerTexts.getPowerDescription(power).getString())) {powerList.addRow(this.createRow(power));}
-            }
         }
-        if (powerList.children().isEmpty()) {powerList.addRow(new RowList.Row(text("power.search.nothing").withStyle(ChatFormatting.GRAY), null));}
-    }
-
-    private RowList.Row createRow(String power)
-    {
-        MutableComponent description = PowerTexts.getPowerDescription(power).withStyle(ChatFormatting.GRAY);
-        if (IncarnaPowers.hasRanks(power)) {description.append(". ").append(text("ranks.power"));}
-        return new RowList.Row(PowerTexts.getPowerName(power).append("\n").append(description), () -> this.changeMutation(mutation -> mutation.withPowers(SidePanel.toggle(mutation.powers(), power)), ""))
-                .checkBox(() -> this.getMutation().powers().contains(power));
+        if (powerList.children().isEmpty()) {powerList.addRow(new RowList.Row(text(this.getTree().composedPowers().isEmpty() ? "powers.empty" : "power.search.nothing").withStyle(ChatFormatting.GRAY), null));}
     }
 
     private RowList.Row createRow(ComposedPower power)

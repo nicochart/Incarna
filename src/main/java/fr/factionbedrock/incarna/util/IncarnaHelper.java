@@ -1,9 +1,6 @@
 package fr.factionbedrock.incarna.util;
 
 import fr.factionbedrock.incarna.Incarna;
-import fr.factionbedrock.incarna.choice.IncarnaChoice;
-import fr.factionbedrock.incarna.power.AttributeModifierPower;
-import fr.factionbedrock.incarna.power.IncarnaPower;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.functions.CommandFunction;
 import net.minecraft.resources.Identifier;

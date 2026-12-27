@@ -18,29 +18,25 @@ public record PowerCooldown(int left, int total)
 
     public boolean isOver() {return left == 0;}
 
-    public static PowerCooldown of(Player player, AbilityPower power) {return of(player, power.getName(), AbilityPower.COOLDOWN);}
-    public static PowerCooldown of(Player player, ComposedPower power) {return of(player, getKey(power), ComposedPower.toTicks(power.cooldown()));}
-
-    public static void start(ServerPlayer player, AbilityPower power) {start(player, power.getName());}
-    public static void start(ServerPlayer player, ComposedPower power) {if (power.cooldown() > 0) {start(player, getKey(power));}}
-
-    private static String getKey(ComposedPower power) {return String.valueOf(power.id());}
-
-    private static PowerCooldown of(Player player, String power, int total)
+    public static PowerCooldown of(Player player, ComposedPower power)
     {
-        Long lastUse = player.getAttachedOrElse(IncarnaAttachments.POWER_USES, Map.of()).get(power);
+        Long lastUse = player.getAttachedOrElse(IncarnaAttachments.POWER_USES, Map.of()).get(getKey(power));
         if (lastUse == null) {return NONE;}
+        int total = ComposedPower.toTicks(power.cooldown());
         long left = lastUse + total - player.level().getGameTime();
         boolean isFromAnotherWorld = left > total + CLOCK_DELAY;
         return left <= 0 || isFromAnotherWorld ? NONE : new PowerCooldown((int) Math.min(left, total), total);
     }
 
-    private static void start(ServerPlayer player, String power)
+    public static void start(ServerPlayer player, ComposedPower power)
     {
+        if (power.cooldown() == 0) {return;}
         long time = player.level().getGameTime();
         Map<String, Long> uses = new HashMap<>(player.getAttachedOrElse(IncarnaAttachments.POWER_USES, Map.of()));
         uses.values().removeIf(lastUse -> lastUse + MAX_TOTAL < time);
-        uses.put(power, time);
+        uses.put(getKey(power), time);
         player.setAttached(IncarnaAttachments.POWER_USES, Map.copyOf(uses));
     }
+
+    private static String getKey(ComposedPower power) {return String.valueOf(power.id());}
 }

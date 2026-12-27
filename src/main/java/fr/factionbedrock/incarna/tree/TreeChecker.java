@@ -104,7 +104,7 @@ public class TreeChecker
         for (Mutation mutation : tree.mutations())
         {
             boolean isUseful = !tree.getGroupsWith(mutation.id()).isEmpty();
-            if (isUseful && mutation.powers().isEmpty() && mutation.composedPowers().isEmpty()) {this.warn(mutation.id(), "no_power", mutation.name());}
+            if (isUseful && mutation.composedPowers().isEmpty()) {this.warn(mutation.id(), "no_power", mutation.name());}
             if (isUseful && tree.getComposedPowers(mutation).stream().anyMatch(this::isUnfinished)) {this.warn(mutation.id(), "incomplete_power", mutation.name());}
         }
     }

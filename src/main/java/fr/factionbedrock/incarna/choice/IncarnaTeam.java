@@ -1,6 +1,5 @@
 package fr.factionbedrock.incarna.choice;
 
-import fr.factionbedrock.incarna.power.IncarnaPower;
 import fr.factionbedrock.incarna.registry.IncarnaTeams;
 
 import java.util.LinkedHashMap;
@@ -12,12 +11,6 @@ public class IncarnaTeam extends IncarnaChoice
 
     @Override protected LinkedHashMap<Integer, IncarnaTeam> getIndexesMap() {return IncarnaTeams.TEAM_INDEXES;}
     @Override protected LinkedHashMap<String, IncarnaTeam> getNamesMap() {return IncarnaTeams.TEAM_NAMES;}
-
-    public IncarnaTeam(int index, String name, List<IncarnaSpecie> available_species, IncarnaPower ... powers)
-    {
-        super(index, name, powers);
-        this.available_species = available_species;
-    }
 
     public IncarnaTeam(int index, String name, List<IncarnaSpecie> available_species)
     {

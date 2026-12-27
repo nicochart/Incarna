@@ -6,7 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-//sent when a player chooses what the ability key does. id : the one of a mutation, or 0 for the ability of a species
+//sent when a player chooses what the ability key does. id : the one of a mutation
 public record AbilityChoiceC2SData(int id) implements CustomPacketPayload
 {
     public static final Type<AbilityChoiceC2SData> ID = new Type<>(Incarna.id("c2s_ability_choice"));

@@ -164,7 +164,7 @@ public class PlayerTreePanel extends SidePanel<PlayerTreeScreen>
     private Component getName(Mutation mutation)
     {
         MutableComponent name = Component.literal(mutation.name());
-        if (PlayerAbility.of(tree, mutation, 1) == null) {return name;}
+        if (PlayerAbility.of(tree, mutation) == null) {return name;}
         return name.append(Component.literal(" [").append(Component.keybind("key." + Incarna.MOD_ID + ".ability")).append("]").withStyle(ChatFormatting.YELLOW));
     }
 

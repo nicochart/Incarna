@@ -57,7 +57,8 @@ public class AbilityWheelScreen extends Screen
         this.radius = Math.min(maxRadius, Math.max(MIN_RADIUS, (int) (abilities.size() * ICON_SPACE / Mth.TWO_PI)));
         this.wheel = this.createWheel();
         int maxWidth = Math.clamp(this.width / 2 - this.getDescriptionDistance() - 8, 80, 170);
-        this.descriptions = abilities.stream().map(ability -> RowList.split(this.getDescription(ability).withStyle(ChatFormatting.GRAY), maxWidth, 12)).toList();
+        PowerTexts texts = new PowerTexts(ServerLoadedTree.TREE, 3);
+        this.descriptions = abilities.stream().map(ability -> RowList.split(texts.getDescription(ability.mutation()).withStyle(ChatFormatting.GRAY), maxWidth, 12)).toList();
     }
 
     //an ability can be gained or lost in the meantime
@@ -194,7 +195,7 @@ public class AbilityWheelScreen extends Screen
     {
         PowerCooldown cooldown = ability.getCooldown(minecraft.player);
         Component state = cooldown.isOver() ? text("ready") : Component.literal(PowerTexts.formatSeconds(Mth.positiveCeilDiv(cooldown.left(), 20)));
-        List<FormattedCharSequence> name = RowList.split(AbilityHud.getName(ability), 2 * radius - RING_WIDTH - 6, 3);
+        List<FormattedCharSequence> name = RowList.split(Component.literal(ability.mutation().name()), 2 * radius - RING_WIDTH - 6, 3);
         int y = -(name.size() + 1) * 5;
         for (FormattedCharSequence line : name)
         {
@@ -214,7 +215,6 @@ public class AbilityWheelScreen extends Screen
     }
 
     private int getDescriptionDistance() {return radius + RING_WIDTH / 2 + 12;}
-    private MutableComponent getDescription(PlayerAbility ability) {return ability.mutation() == null ? PowerTexts.getPowerDescription(ability.powers().getFirst().getName()) : new PowerTexts(ServerLoadedTree.TREE, 3).getDescription(ability.mutation());}
 
     //from start to end - 1
     private record Line(int part, int y, int start, int end) {}

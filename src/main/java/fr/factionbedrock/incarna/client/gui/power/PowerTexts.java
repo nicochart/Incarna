@@ -91,17 +91,12 @@ public class PowerTexts
 
     // ----- mutations -----
 
-    //the powers that aren't composed in the game
-    public static MutableComponent getPowerName(String power) {return Component.translatable("power." + Incarna.MOD_ID + "." + power);}
-    public static MutableComponent getPowerDescription(String power) {return Component.translatable("power." + Incarna.MOD_ID + "." + power + ".desc");}
-
     //what the players read : the text of the creator, or what its powers do
     public MutableComponent getDescription(Mutation mutation)
     {
         if (!mutation.text().isEmpty()) {return Component.literal(mutation.text());}
 
         MutableComponent text = Component.empty();
-        for (String power : mutation.powers()) {addPower(text, mutation, getPowerName(power), getPowerDescription(power));}
         for (ComposedPower power : tree.getWorkingPowers(mutation)) {addPower(text, mutation, Component.literal(power.name()), this.getSentence(power));}
         return text.getSiblings().isEmpty() ? PowerScreen.text("mutation.no_power") : text;
     }

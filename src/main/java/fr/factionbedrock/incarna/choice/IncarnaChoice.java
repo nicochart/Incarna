@@ -1,27 +1,15 @@
 package fr.factionbedrock.incarna.choice;
 
-import fr.factionbedrock.incarna.power.IncarnaPower;
-
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.List;
 
 public abstract class IncarnaChoice
 {
     private final int id;
     private final String name;
-    private final List<IncarnaPower> powers = new ArrayList<>();
 
     protected abstract LinkedHashMap<Integer, ? extends IncarnaChoice> getIndexesMap();
     protected abstract LinkedHashMap<String, ? extends IncarnaChoice> getNamesMap();
 
-
-    public IncarnaChoice(int index, String name, IncarnaPower ... powers)
-    {
-        this(index, name);
-        this.powers.addAll(Arrays.asList(powers));
-    }
 
     public IncarnaChoice(int index, String name)
     {
@@ -40,5 +28,4 @@ public abstract class IncarnaChoice
 
     public int id() {return id;}
     public String name() {return name;}
-    public List<IncarnaPower> powers() {return powers;}
 }

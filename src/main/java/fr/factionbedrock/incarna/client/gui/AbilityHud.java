@@ -1,7 +1,6 @@
 package fr.factionbedrock.incarna.client.gui;
 
 import fr.factionbedrock.incarna.Incarna;
-import fr.factionbedrock.incarna.client.gui.power.PowerTexts;
 import fr.factionbedrock.incarna.client.gui.tree.TreeCanvas;
 import fr.factionbedrock.incarna.client.registry.IncarnaKeyBinds;
 import fr.factionbedrock.incarna.power.PlayerAbility;
@@ -16,11 +15,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 //The chosen ability, next to the hotbar : its icon, and its cooldown or the key to press
@@ -72,7 +69,7 @@ public class AbilityHud
     //with the time that is left
     public static void drawIcon(GuiGraphicsExtractor graphics, PlayerAbility ability, int x, int y)
     {
-        graphics.fakeItem(getIcon(ability), x, y);
+        graphics.fakeItem(TreeCanvas.getIcon(ability.mutation().icon()), x, y);
         PowerCooldown cooldown = ability.getCooldown(Minecraft.getInstance().player);
         if (cooldown.isOver()) {return;}
         graphics.fill(x, y + 16 - Mth.positiveCeilDiv(cooldown.left() * 16, cooldown.total()), x + 16, y + 16, COOLDOWN_COLOR);
@@ -85,7 +82,4 @@ public class AbilityHud
         if (seconds < 100) {return "" + seconds;}
         return seconds < 6000 ? Mth.positiveCeilDiv(seconds, 60) + "m" : Mth.positiveCeilDiv(seconds, 3600) + "h";
     }
-
-    public static ItemStack getIcon(PlayerAbility ability) {return ability.mutation() == null ? ability.powers().getFirst().getIcon().getDefaultInstance() : TreeCanvas.getIcon(ability.mutation().icon());}
-    public static Component getName(PlayerAbility ability) {return ability.mutation() == null ? PowerTexts.getPowerName(ability.powers().getFirst().getName()) : Component.literal(ability.mutation().name());}
 }

@@ -5,9 +5,7 @@ import fr.factionbedrock.incarna.choice.IncarnaChoice;
 import fr.factionbedrock.incarna.choice.IncarnaSpecie;
 import fr.factionbedrock.incarna.choice.IncarnaTeam;
 import fr.factionbedrock.incarna.config.ServerLoadedConfig;
-import fr.factionbedrock.incarna.power.IncarnaPower;
 import fr.factionbedrock.incarna.power.PlayerAbility;
-import fr.factionbedrock.incarna.power.PowerCooldown;
 import fr.factionbedrock.incarna.power.composed.ComposedPower;
 import fr.factionbedrock.incarna.power.composed.InstantInfo;
 import fr.factionbedrock.incarna.power.composed.PlayerComposedPowers;
@@ -145,7 +143,6 @@ public class PlayerHelper
         if (player instanceof ServerPlayer serverPlayer)
         {
             IncarnaHelper.runFunction(serverPlayer, folder + newChoice.name());
-            removeModifiersOnPlayerChangeTeamOrSpecies(serverPlayer, previousChoice);
             resetPlayerProgress(serverPlayer);
         }
     }
@@ -153,18 +150,12 @@ public class PlayerHelper
     //true if cheats are enabled for this player
     public static boolean canEditMutationTree(Player player) {return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);}
 
-    //the species, then each mutation that has a power for the ability key
+    //one for each mutation that has a power for the ability key
     public static List<PlayerAbility> getAbilities(Player player)
     {
-        List<PlayerAbility> abilities = new ArrayList<>();
-        IncarnaSpecie playerSpecies = getPlayerSpecies(player);
-        if (playerSpecies.hasAbility()) {abilities.add(PlayerAbility.of(playerSpecies));}
-
         MutationTree tree = getMutationTree(player);
-        Map<Integer, Integer> mutations = getPlayerProgress(player).getMutations(tree);
-        tree.mutations().stream().filter(mutation -> mutations.containsKey(mutation.id())).map(mutation -> PlayerAbility.of(tree, mutation, mutations.get(mutation.id()))).forEach(abilities::add);
-        abilities.removeIf(Objects::isNull);
-        return abilities;
+        Set<Integer> mutationIds = getPlayerProgress(player).getMutations(tree).keySet();
+        return tree.mutations().stream().filter(mutation -> mutationIds.contains(mutation.id())).map(mutation -> PlayerAbility.of(tree, mutation)).filter(Objects::nonNull).toList();
     }
 
     //the first one if the player hasn't chosen, or doesn't have it anymore. Null if there is none
@@ -186,15 +177,8 @@ public class PlayerHelper
     {
         PlayerAbility ability = getChosenAbility(player);
         player.setAttached(IncarnaAttachments.CHOSEN_ABILITY, ability.id()); //another ability won't take its place
-        ability.powers().forEach(power ->
-        {
-            power.tryTick(player, ability.level());
-            PowerCooldown.start(player, power);
-        });
-        if (ability.mutation() == null) {IncarnaHelper.runFunction(player, "ability/" + getPlayerSpecies(player).name());}
-
-        boolean hasAnswer = PlayerComposedPowers.happen(player, IncarnaPowerInstants.ABILITY, InstantInfo.NOTHING, ability.composedPowers()::contains);
-        if (ability.powers().isEmpty() && !hasAnswer) {player.sendOverlayMessage(Component.translatable("message." + Incarna.MOD_ID + ".ability_conditions"));}
+        boolean hasAnswer = PlayerComposedPowers.happen(player, IncarnaPowerInstants.ABILITY, InstantInfo.NOTHING, ability.powers()::contains);
+        if (!hasAnswer) {player.sendOverlayMessage(Component.translatable("message." + Incarna.MOD_ID + ".ability_conditions"));}
     }
 
     public static boolean hasMutation(Player player, int mutationId)
@@ -203,50 +187,12 @@ public class PlayerHelper
         return getMutationTree(player).getGroupsWith(mutationId).stream().anyMatch(progress::owns);
     }
 
-    //power -> level. The level is the rank of the group that gives it, and always 1 for the team and the species
-    public static Map<IncarnaPower, Integer> getAllPowersFrom(Player player)
-    {
-        IncarnaTeam playerTeam = getPlayerTeam(player);
-        IncarnaSpecie playerSpecies = getPlayerSpecies(player);
-
-        Map<IncarnaPower, Integer> powers = new LinkedHashMap<>();
-        playerTeam.powers().forEach(power -> powers.put(power, 1));
-        playerSpecies.powers().forEach(power -> powers.put(power, 1));
-
-        PlayerProgress progress = getPlayerProgress(player);
-        if (progress.groups().isEmpty()) {return powers;}
-        MutationTree tree = getMutationTree(player);
-        progress.getMutations(tree).forEach((id, rank) -> tree.getMutation(id).powers().stream().map(IncarnaPowers.POWER_NAMES::get).filter(Objects::nonNull).forEach(power -> powers.merge(power, rank, Math::max)));
-        return powers;
-    }
-
-    //the powers composed in the game, from the mutations only. A power that comes from several mutations only counts once
+    //a power that comes from several mutations only counts once
     public static List<ComposedPower> getComposedPowersFrom(Player player)
     {
         MutationTree tree = getMutationTree(player);
         Set<Integer> powerIds = getPlayerProgress(player).getMutations(tree).keySet().stream().flatMap(id -> tree.getMutation(id).composedPowers().stream()).collect(Collectors.toSet());
         return tree.composedPowers().stream().filter(power -> powerIds.contains(power.id()) && power.isComplete()).toList();
-    }
-
-    //a group can be lost, or changed by the creator of the tree while the player is away
-    public static void removeLostPowers(ServerPlayer player, Map<IncarnaPower, Integer> powers)
-    {
-        Map<String, Integer> previousPowers = player.getAttachedOrElse(IncarnaAttachments.ACTIVE_POWERS, Map.of()), activePowers = new HashMap<>();
-        IncarnaPowers.POWER_NAMES.forEach((name, power) ->
-        {
-            int level = powers.getOrDefault(power, 0);
-            if (level > 0) {activePowers.put(name, level);}
-            if (level < previousPowers.getOrDefault(name, 0)) {power.onRemovedFromPlayer(player);}
-        });
-        if (!activePowers.equals(previousPowers)) {player.setAttached(IncarnaAttachments.ACTIVE_POWERS, Map.copyOf(activePowers));}
-    }
-
-    public static void removeModifiersOnPlayerChangeTeamOrSpecies(ServerPlayer player, IncarnaChoice previousChoice)
-    {
-        for (IncarnaPower power : previousChoice.powers())
-        {
-            power.onRemovedFromPlayer(player);
-        }
     }
 
     public static void resetPlayerProgress(ServerPlayer player)

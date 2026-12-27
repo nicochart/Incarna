@@ -44,8 +44,8 @@ public record MutationTree(int nextId, List<TreeNode> nodes, List<TreePath> path
     public List<Mutation> getMutations(TreeNode group) {return group.mutations().stream().map(this::getMutation).sorted(Comparator.comparing(Mutation::isNegative)).toList();}
     public List<TreeNode> getGroupsWith(int mutationId) {return nodes.stream().filter(node -> node.mutations().contains(mutationId)).toList();}
 
-    //ranks are useless if none of the powers gets stronger
-    public boolean canHaveRanks(TreeNode group) {return group.mutations().stream().anyMatch(id -> this.getMutation(id).hasRanks());}
+    //ranks are useless until the composed powers can get stronger
+    public boolean canHaveRanks(TreeNode group) {return false;}
     public int getMaxRank(TreeNode group) {return this.canHaveRanks(group) ? group.ranks() : 1;}
 
     public List<ComposedPower> getComposedPowers(Mutation mutation) {return composedPowers.stream().filter(power -> mutation.composedPowers().contains(power.id())).toList();}
